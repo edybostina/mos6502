@@ -27,7 +27,7 @@ retrofitting them onto state scattered through statics is painful.
 Effort is relative: S is an evening, M a few evenings, L a few weeks of them.
 
 ================================================================================
-WHERE THE TREE STANDS  (branch `phase-2`, December 2026)
+WHERE THE TREE STANDS  (branch `phase-3`, December 2026)
 ================================================================================
 
 Worth keeping:
@@ -239,16 +239,18 @@ Goal: nestest.nes runs headless, and its trace matches nestest.log line for
 line, cycles included.
 ================================================================================
 
-   1. iNES loader
+   1. iNES loader [DONE]
       Effort: S
-      Scope: a 16-byte header: "NES" then 0x1A; byte 4 is PRG ROM in 16KB
-        units; byte 5 is CHR ROM in 8KB units (0 means the board has 8KB of
-        CHR RAM); byte 6 holds mirroring (bit 0), battery (bit 1), a 512-byte
-        trainer to skip (bit 2) and the mapper's low nibble (bits 4-7);
-        byte 7 holds the mapper's high nibble. Detect NES 2.0
-        ((byte7 & 0x0C) == 0x08) and read it as plain iNES for now.
-      Done: `mos6502 --info game.nes` prints mapper, PRG/CHR sizes and
-        mirroring.
+      Now: platforms/nes/cartridge.c reads a .nes file into a Cartridge:
+        mapper number, mirroring (four-screen included), battery, and copies
+        of PRG ROM and CHR ROM, or 8KB of CHR RAM when the file has none. A
+        trainer is skipped. `mos6502 --info game.nes` prints all of it.
+        Truncated files are refused. tests/cartridge.c makes its files up in
+        memory.
+      Note: NES 2.0 files are read as plain iNES, and refused if they use the
+        fields that extend the mapper number or the sizes. Some old dumps have
+        a tool's name ("DiskDude!") over bytes 7-15, which would garble the
+        mapper number, so byte 7 is ignored when bytes 12-15 are not 0.
 
    2. Mapper interface and mapper 0 (NROM)
       Effort: S | Unlocks: Donkey Kong, Super Mario Bros, nestest; Phase 5

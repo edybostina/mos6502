@@ -30,6 +30,10 @@ printf '\251\052\215\000\377\215\001\377\000\000\000\371\377\361\377' >"$tmp/brk
 # with code 7: LDA $FF02, CMP $FF02, BEQ back to the CMP, LDA #7, STA $FF01
 printf '\255\002\377\315\002\377\360\373\251\007\215\001\377\000\000\355\377\000\000' >"$tmp/frame.bin"
 printf 'NES\032\001\001\000\000' >"$tmp/game.nes"
+{
+    printf 'NES\032\001\001\101\000\000\000\000\000\000\000\000\000'
+    dd if=/dev/zero bs=8192 count=3 2>/dev/null
+} >"$tmp/mmc3.nes"
 printf 'abc' >"$tmp/short.bin"
 dd if=/dev/zero of="$tmp/long.bin" bs=65537 count=1 2>/dev/null
 
@@ -53,6 +57,11 @@ expect "a directory" 2 "$tmp" "$tmp"
 expect "no arguments" 2 "usage:"
 expect "--platform without a name" 2 "usage:" --platform
 expect "--trace" 0 "FF10  A2 00     LDX #\$00                        A:00 X:00 Y:00 P:24 SP:FD CYC:7" --trace examples/hello.bin
+expect "--info prints the mapper" 0 "mapper:    4 (MMC3)" --info "$tmp/mmc3.nes"
+expect "--info prints the mirroring" 0 "mirroring: vertical" --info "$tmp/mmc3.nes"
+expect "--info on a broken file" 2 "game.nes: the iNES header is cut short" --info "$tmp/game.nes"
+expect "--info on something else" 2 "hello.bin: not an iNES file" --info examples/hello.bin
+expect "--info without a file" 2 "usage:" --info
 expect "--help" 0 "usage:" --help
 
 if [ "$failures" -ne 0 ]; then
