@@ -71,8 +71,9 @@ static int parse_bar(const char **text)
 static int parse_registers(const char **text, Registers *r)
 {
     unsigned long pc, a, x, y, sp, p;
-    if (!parse_hex(text, 0xFFFF, &pc) || !parse_hex(text, 0xFF, &a) || !parse_hex(text, 0xFF, &x) ||
-        !parse_hex(text, 0xFF, &y) || !parse_hex(text, 0xFF, &sp) || !parse_hex(text, 0xFF, &p)) {
+    if (!parse_hex(text, 0xFFFF, &pc) || !parse_hex(text, 0xFF, &a) || !parse_hex(text, 0xFF, &x)
+        || !parse_hex(text, 0xFF, &y) || !parse_hex(text, 0xFF, &sp)
+        || !parse_hex(text, 0xFF, &p)) {
         return 0;
     }
     *r = (Registers){pc, a, x, y, sp, p};
@@ -84,8 +85,8 @@ static int parse_cells(const char **text, Cell *cells, int *count)
     *count = 0;
     while (**text != '|') {
         unsigned long addr, data;
-        if (*count == MAX_CELLS || !parse_hex(text, 0xFFFF, &addr) || *(*text)++ != ':' ||
-            !parse_hex(text, 0xFF, &data)) {
+        if (*count == MAX_CELLS || !parse_hex(text, 0xFFFF, &addr) || *(*text)++ != ':'
+            || !parse_hex(text, 0xFF, &data)) {
             return 0;
         }
         cells[(*count)++] = (Cell){addr, data};
@@ -97,11 +98,10 @@ static int parse_cells(const char **text, Cell *cells, int *count)
 static int parse_case(const char *text, Case *c)
 {
     unsigned long opcode;
-    if (!parse_hex(&text, 0xFF, &opcode) || !parse_bar(&text) ||
-        !parse_registers(&text, &c->start) || !parse_bar(&text) ||
-        !parse_cells(&text, c->memory, &c->memory_count) || !parse_bar(&text) ||
-        !parse_registers(&text, &c->end) || !parse_bar(&text) ||
-        !parse_cells(&text, c->changes, &c->change_count) || !parse_bar(&text)) {
+    if (!parse_hex(&text, 0xFF, &opcode) || !parse_bar(&text) || !parse_registers(&text, &c->start)
+        || !parse_bar(&text) || !parse_cells(&text, c->memory, &c->memory_count)
+        || !parse_bar(&text) || !parse_registers(&text, &c->end) || !parse_bar(&text)
+        || !parse_cells(&text, c->changes, &c->change_count) || !parse_bar(&text)) {
         return 0;
     }
     c->opcode = opcode;
@@ -150,8 +150,8 @@ static int run_case(MOS6502 *cpu, byte *memory, const Case *c, int show, const c
     int cycles = cpu_step(cpu);
 
     Registers got = {cpu->pc, cpu->a, cpu->x, cpu->y, cpu->sp, cpu->status};
-    int registers_ok = got.pc == c->end.pc && got.a == c->end.a && got.x == c->end.x &&
-                       got.y == c->end.y && got.sp == c->end.sp && got.p == c->end.p;
+    int registers_ok = got.pc == c->end.pc && got.a == c->end.a && got.x == c->end.x
+                       && got.y == c->end.y && got.sp == c->end.sp && got.p == c->end.p;
     int ok = registers_ok && cycles == c->cycles;
 
     if (!ok && show) {
@@ -241,7 +241,6 @@ int main(int argc, char **argv)
             printf("FAIL  %02X %s: %d of %d cases\n", i, lookup[i].name, failures[i], cases[i]);
         }
     }
-
 
     if (opcodes < OFFICIAL_OPCODES) {
         printf("FAIL  opcodes: cases for %d opcodes, expected at least %d\n", opcodes,

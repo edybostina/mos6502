@@ -115,13 +115,12 @@ static void test_disassemble(void)
 
         // the length must be what the CPU itself consumes; jumps and taken
         // branches move PC elsewhere
-        if (c->code[0] != OP_JMP_ABS && c->code[0] != OP_JMP_IND && c->code[0] != OP_JSR &&
-            c->code[0] != OP_BNE) {
+        if (c->code[0] != OP_JMP_ABS && c->code[0] != OP_JMP_IND && c->code[0] != OP_JSR
+            && c->code[0] != OP_BNE) {
             cpu_step(&cpu);
             check_int(c->expected, length, (word)(cpu.pc - c->pc));
         }
-
-        }
+    }
 }
 
 static void test_every_opcode_has_an_entry(void)

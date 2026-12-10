@@ -26,8 +26,8 @@ static void check(const char *name, int got, int expected)
 static void setup(MOS6502 *cpu, FlatMemory *memory, const byte *prog, int size)
 {
     static const byte handler[] = {OP_NOP, OP_RTI};
-    static const byte vectors[] = {NMI_ADDR & 0xFF,  NMI_ADDR >> 8,  MAIN_ADDR & 0xFF,
-                                   MAIN_ADDR >> 8, IRQ_ADDR & 0xFF, IRQ_ADDR >> 8};
+    static const byte vectors[] = {NMI_ADDR & 0xFF, NMI_ADDR >> 8,   MAIN_ADDR & 0xFF,
+                                   MAIN_ADDR >> 8,  IRQ_ADDR & 0xFF, IRQ_ADDR >> 8};
 
     flat_init(memory);
     memset(memory->bytes, OP_NOP, MEM_SIZE);
