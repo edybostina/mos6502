@@ -62,6 +62,19 @@ static void test_reset(void)
     check("leaves SP at $FD", cpu.sp, 0xFD);
     check("and writes nothing", memory.bytes[0x0100], OP_NOP);
     check("it goes through $FFFC", cpu.pc, MAIN_ADDR);
+
+    cpu.a = 0x12;
+    cpu.x = 0x34;
+    cpu.y = 0x56;
+    cpu.status = FLAG_U | FLAG_N | FLAG_V | FLAG_D | FLAG_Z | FLAG_C;
+    cpu_step(&cpu);
+    cpu_reset(&cpu);
+    check("a second reset lowers SP by 3", cpu.sp, 0xFA);
+    check("keeps A", cpu.a, 0x12);
+    check("keeps X", cpu.x, 0x34);
+    check("keeps Y", cpu.y, 0x56);
+    check("sets I and keeps the other flags", cpu.status, 0xFF & ~FLAG_B);
+    check("and goes through $FFFC again", cpu.pc, MAIN_ADDR);
 }
 
 static void test_irq_and_rti(void)

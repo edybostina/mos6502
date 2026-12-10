@@ -231,7 +231,7 @@ every item.
         means an addressing mode.
 
 ================================================================================
-PHASE 3: NES SKELETON  (the CPU on NES memory, no picture yet)
+PHASE 3: NES SKELETON  (the CPU on NES memory, no picture yet)  [COMPLETE]
 Goal: nestest.nes runs headless, and its trace matches nestest.log line for
 line, cycles included.
 ================================================================================
@@ -272,8 +272,9 @@ line, cycles included.
         and the mapper from $4020. The registers are stubs. Unmapped and
         write-only addresses read as open bus, the last byte read or written.
         $4015 drives all but bit 5 and stays off the bus; $4016 and $4017
-        drive bits 0-4. The PPU has a bus latch of its own. MOS6502 has a
-        no_decimal field, which main sets from the platform's.
+        drive bits 0-4. The PPU has a bus latch of its own. MOS6502 has an
+        is_2a03 field, which main sets from the platform's; it turns decimal
+        mode off.
         tests/nes.c checks all of it.
       Note: `mos6502 game.nes` runs the game's code now, but a game that waits
         for vblank waits forever until Phase 4 item 1. --trace shows it.
@@ -297,17 +298,24 @@ line, cycles included.
         log does. A JAM stops the CPU until a reset; main says where and
         exits with 3.
       Note: ANE ($8B) and LXA ($AB) mix in bits of A that depend on the chip
-        and its temperature. We use $EE, as the suite's chip did. The last
+        and its temperature. We use what our tests expect: $EE, and for LXA on
+        the NES $FF. The last
         lines of nestest.log show "= FF" for the APU's write-only registers;
         the test ignores that one value.
 
-   6. Headless test-ROM runner
+   6. Headless test-ROM runner [DONE]
       Effort: S | Unlocks: blargg's test ROMs in `just test`
-      Scope: blargg's ROMs write a status byte to $6000 ($80 while running,
-        then a result code) and a text message from $6004. Run N frames,
-        read those, print, exit with the code.
-      Note: some of these ship as MMC1 cartridges; those join the suite
-        after Phase 5 item 3.
+      Now: tests/blargg.c runs ROMs that report through $6000: it waits for a
+        result, resets the CPU when a ROM asks for it, and prints the ROM's
+        text if it fails. 20 ROMs that need neither PPU nor APU pass: all of
+        instr_test-v5, two of instr_misc and cpu_reset. To add one, put it in
+        tests/roms/blargg.
+      Note: it found that a reset must keep A, X, Y and the flags; only
+        power-on clears them, which cpu_connect_bus does now. It also expects
+        LXA to mix in $FF, not $EE, on the NES. Waiting for the PPU or APU:
+        the rest of instr_misc, instr_timing, cpu_interrupts_v2,
+        cpu_exec_space and cpu_dummy_writes. Some others ship as MMC1
+        cartridges and join after Phase 5 item 3.
 
    7. Per-cycle CPU [DONE]
       Effort: M-L | Depends: Phase 1 item 8 | Unlocks: Phase 4's timing

@@ -46,7 +46,7 @@ typedef struct MOS6502 {
     word address;       // what the instruction works on
     word branch_offset; // how far a branch goes, sign-extended
 
-    byte no_decimal; // set it for a 2A03, whose ADC and SBC ignore the D flag
+    byte is_2a03; // set it for the NES's chip, which has no decimal mode
 
     uint64_t total_cycles; // total elapsed cycles since reset
 
@@ -68,8 +68,12 @@ typedef enum {
     INTERRUPT_IRQ,
 } Interrupt;
 
-// Call this first: it also makes the CPU a plain 6502, decimal mode included
+// Switches the CPU on: a plain 6502, with its registers clear. It needs a reset
+// before it can run, as the real one does.
 void cpu_connect_bus(MOS6502 *cpu, Bus *bus);
+
+// Pulls the reset line: goes through the vector at $FFFC with I set and SP lowered
+// by 3. Everything else stays as it was.
 void cpu_reset(MOS6502 *cpu);
 
 // Runs one instruction, or takes a waiting interrupt; returns the cycles it took

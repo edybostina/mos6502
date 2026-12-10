@@ -324,29 +324,22 @@ const struct Instruction lookup[256] = {
     [OP_JAM_F2] = {"*JAM", op_jam, addr_imp},
 };
 
+void cpu_connect_bus(MOS6502 *cpu, Bus *bus)
+{
+    *cpu = (MOS6502){.status = FLAG_U, .bus = bus};
+}
+
 // The chip goes through the motions of an interrupt, with its writes turned into
-// reads; that is why SP ends up at $FD
+// reads. That is why SP is at $FD after the first one.
 void cpu_reset(MOS6502 *cpu)
 {
-    cpu->pc = 0x0000;
-    cpu->a = 0x00;
-    cpu->x = 0x00;
-    cpu->y = 0x00;
-    cpu->sp = 0x00;
-    cpu->status = FLAG_U | FLAG_I;
-
-    cpu->branch_offset = 0x0000;
-    cpu->address = 0x0000;
-    cpu->fetched_data = 0x00;
-    cpu->opcode = 0x00;
     cpu->cycles = 0;
     cpu->total_cycles = 0;
     cpu->jammed = 0;
-
     cpu->nmi_line = cpu->bus->nmi != 0;
     cpu->nmi_pending = 0;
-    cpu->interrupt_seen = 0;
 
+    CPU_SET_FLAG(cpu, FLAG_I);
     cpu_read(cpu, cpu->pc);
     cpu_read(cpu, cpu->pc);
     for (int i = 0; i < 3; i++) {
@@ -355,12 +348,6 @@ void cpu_reset(MOS6502 *cpu)
     cpu->pc = cpu_read_word(cpu, ADDR_RESET_VECTOR);
 
     cpu->interrupt_polled = 0;
-}
-
-void cpu_connect_bus(MOS6502 *cpu, Bus *bus)
-{
-    cpu->bus = bus;
-    cpu->no_decimal = 0;
 }
 
 Interrupt cpu_next_interrupt(const MOS6502 *cpu)

@@ -28,3 +28,9 @@ for a pass, or an error code that nestest.txt explains.
           nestest.nes
           442c4dd5539c7e88b3fd73c7b732a7eadbd22b47c2cd9e58397ef147f64f6f8f
           nestest.log
+
+blargg/ holds test ROMs by Shay Green (blargg), copied unchanged from the same
+repository and commit: rom_singles of instr_test-v5 and instr_misc (the two that
+need neither PPU nor APU), and cpu_reset. They come without a license too. They
+report through $6000; tests/blargg.c has the details. Their readmes and sources
+are in the repository.

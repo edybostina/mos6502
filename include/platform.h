@@ -13,7 +13,7 @@ typedef struct Platform Platform;
 struct Platform {
     const char *name;
     Bus bus;        // works once a program is loaded
-    int no_decimal; // the machine's CPU has no decimal mode
+    int is_2a03; // the machine's CPU is a 2A03 (see mos6502.h)
 
     // put a program file into the machine; returns 0 and prints why if it cannot
     int (*load)(Platform *platform, const byte *data, size_t size);

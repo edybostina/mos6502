@@ -120,7 +120,7 @@ static void test_cartridge(Bus *bus)
 static void run(MOS6502 *cpu, Platform *nes, int instructions)
 {
     cpu_connect_bus(cpu, &nes->bus);
-    cpu->no_decimal = nes->no_decimal;
+    cpu->is_2a03 = nes->is_2a03;
     cpu_reset(cpu);
     for (int i = 0; i < instructions; i++) {
         cpu_step(cpu);
@@ -143,6 +143,21 @@ static void test_no_decimal(void)
     check("and so does SBC", cpu.a, 0x09);
     check("but SED sets it", cpu.status & FLAG_D, FLAG_D);
     check("and PHP pushes it", bus_peek(&nes->bus, 0x0100 + cpu.sp + 1) & FLAG_D, FLAG_D);
+    nes->destroy(nes);
+}
+
+static void test_lxa(void)
+{
+    MOS6502 cpu;
+    const byte program[] = {OP_LDA_IMM, 0x00, OP_LXA_IMM, 0xFF};
+    Platform *nes = make_nes(program, sizeof(program));
+    if (!nes) {
+        failures++;
+        return;
+    }
+
+    run(&cpu, nes, 2);
+    check("LXA loads all of its operand on this chip", cpu.a, 0xFF);
     nes->destroy(nes);
 }
 
@@ -178,6 +193,7 @@ int main(void)
     nes->destroy(nes);
 
     test_no_decimal();
+    test_lxa();
     test_open_bus_from_code();
 
     if (failures != 0) {

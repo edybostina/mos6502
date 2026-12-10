@@ -339,7 +339,7 @@ static void add(MOS6502 *cpu, byte m)
 {
     word temp = (word)cpu->a + (word)m + (word)CPU_GET_FLAG(cpu, FLAG_C);
 
-    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
+    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->is_2a03) {
         cpu->a = adc_decimal(cpu, m, temp);
         return;
     }
@@ -361,7 +361,7 @@ static void subtract(MOS6502 *cpu, byte m)
     CPU_SET_FLAG_IF(cpu, FLAG_V, (~((word)cpu->a ^ val) & ((word)cpu->a ^ temp)) & 0x0080);
     cpu_set_zn_flags(cpu, temp & 0xFF);
 
-    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
+    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->is_2a03) {
         cpu->a = sbc_decimal(cpu->a, m, carry);
     } else {
         cpu->a = temp & 0xFF;
@@ -717,7 +717,7 @@ void op_arr(MOS6502 *cpu)
     cpu_set_zn_flags(cpu, result);
     CPU_SET_FLAG_IF(cpu, FLAG_V, (anded ^ result) & 0x40);
 
-    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
+    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->is_2a03) {
         if ((anded & 0x0F) + (anded & 0x01) > 0x05) {
             result = (result & 0xF0) | ((result + 0x06) & 0x0F);
         }
@@ -743,9 +743,10 @@ void op_sbx(MOS6502 *cpu) // X = (A & X) - operand, with the flags of CMP
 }
 
 // In these two, A fights with the rest of the chip over the bus, and which of its
-// bits win depends on the chip and its temperature. $EE is what the test suite's
-// chip did.
-#define UNSTABLE_BITS 0xEE
+// bits win depends on the chip and its temperature. The per-opcode suite expects
+// $EE for both; blargg's instr_test expects $FF for LXA on the NES.
+#define UNSTABLE_BITS      0xEE
+#define UNSTABLE_BITS_2A03 0xFF
 
 void op_ane(MOS6502 *cpu)
 {
@@ -755,7 +756,8 @@ void op_ane(MOS6502 *cpu)
 
 void op_lxa(MOS6502 *cpu)
 {
-    cpu->a = cpu->x = (cpu->a | UNSTABLE_BITS) & fetch(cpu);
+    byte bits = cpu->is_2a03 ? UNSTABLE_BITS_2A03 : UNSTABLE_BITS;
+    cpu->a = cpu->x = (cpu->a | bits) & fetch(cpu);
     cpu_set_zn_flags(cpu, cpu->a);
 }
 

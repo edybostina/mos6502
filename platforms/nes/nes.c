@@ -129,7 +129,7 @@ Platform *platform_nes_create(void)
     nes->platform = (Platform){
         .name = "nes",
         .bus = {.read = nes_read, .peek = nes_peek, .write = nes_write, .context = nes},
-        .no_decimal = 1,
+        .is_2a03 = 1,
         .load = nes_load,
         .destroy = nes_destroy,
     };

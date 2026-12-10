@@ -101,6 +101,8 @@ _test flags dir:
     @./{{dir}}/klaus {{TEST_ROM_DIR}}/6502_functional_test.bin
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/nestest.c {{CORE_SOURCES}} {{NES_SOURCES}} -o {{dir}}/nestest
     @./{{dir}}/nestest {{TEST_ROM_DIR}}/nestest.nes {{TEST_ROM_DIR}}/nestest.log
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/blargg.c {{CORE_SOURCES}} {{NES_SOURCES}} -o {{dir}}/blargg
+    @./{{dir}}/blargg {{TEST_ROM_DIR}}/blargg/*/*.nes
     {{CC}} {{CFLAGS}} {{flags}} {{SOURCES}} -o {{dir}}/mos6502
     @sh {{TEST_DIR}}/front_door.sh ./{{dir}}/mos6502 {{dir}}
     @echo "All tests passed"

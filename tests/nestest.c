@@ -101,7 +101,7 @@ int main(int argc, char **argv)
 
     MOS6502 cpu;
     cpu_connect_bus(&cpu, &nes->bus);
-    cpu.no_decimal = nes->no_decimal;
+    cpu.is_2a03 = nes->is_2a03;
     cpu_reset(&cpu);
     cpu.pc = START_ADDR;
 

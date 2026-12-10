@@ -90,7 +90,7 @@ static int run(Platform *platform, const byte *data, size_t size, int trace)
     }
 
     cpu_connect_bus(&cpu, &platform->bus);
-    cpu.no_decimal = platform->no_decimal;
+    cpu.is_2a03 = platform->is_2a03;
     cpu_reset(&cpu);
 
     while (!platform->stopped && !cpu.jammed) {
