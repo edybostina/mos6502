@@ -1,10 +1,7 @@
-#ifndef __BUS_H
-#define __BUS_H
+#ifndef BUS_H
+#define BUS_H
 
-#include <stdint.h>
-
-typedef uint8_t byte;
-typedef uint16_t word;
+#include "types.h"
 
 #define MEM_SIZE 0x10000
 
@@ -41,4 +38,4 @@ static inline void bus_write(Bus *bus, word addr, byte data)
     bus->write(bus->context, addr, data);
 }
 
-#endif // __BUS_H
+#endif // BUS_H

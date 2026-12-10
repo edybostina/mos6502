@@ -1,7 +1,7 @@
-#include "../include/mos6502.h"
-#include "../include/platform.h"
-#include "../include/trace.h"
-#include "../platforms/platform_basic.h"
+#include "mos6502.h"
+#include "platform.h"
+#include "trace.h"
+#include "platform_basic.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

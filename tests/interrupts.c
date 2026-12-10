@@ -1,6 +1,6 @@
-#include "../include/mos6502.h"
-#include "../include/opcodes.h"
-#include "../include/trace.h"
+#include "mos6502.h"
+#include "opcodes.h"
+#include "trace.h"
 #include "flat_memory.h"
 #include <stdio.h>
 #include <string.h>

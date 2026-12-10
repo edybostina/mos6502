@@ -1,5 +1,5 @@
-#include "../include/mos6502.h"
-#include "../include/opcodes.h"
+#include "mos6502.h"
+#include "opcodes.h"
 #include "flat_memory.h"
 #include <stdint.h>
 #include <stdio.h>

@@ -1,5 +1,5 @@
-#include "../include/instructions.h"
-#include "../include/mos6502.h"
+#include "instructions.h"
+#include "mos6502.h"
 #include "flat_memory.h"
 #include <stdio.h>
 #include <stdlib.h>

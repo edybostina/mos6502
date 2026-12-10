@@ -1,5 +1,5 @@
-#include "../include/trace.h"
-#include "../include/instructions.h"
+#include "trace.h"
+#include "instructions.h"
 
 static word peek_word(const MOS6502 *cpu, word addr)
 {

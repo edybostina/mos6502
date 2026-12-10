@@ -42,7 +42,7 @@ Worth keeping:
   - -Wall -Wextra -Werror, clang-format and a justfile. Keep all three.
 
 Needs work:
-  - Names, headers and the lookup table (Phase 2 item 3).
+  - Unofficial opcodes do nothing and are one byte long (Phase 3 item 5).
 
 ================================================================================
 PHASE 0: MAKE THE CPU CORRECT  [COMPLETE]
@@ -197,7 +197,7 @@ step API and the trace log built here.
         and an original game that uses both.
 
 ================================================================================
-PHASE 2: SHAPE FOR REAL MACHINES
+PHASE 2: SHAPE FOR REAL MACHINES  [COMPLETE]
 Goal: the NES platform lands on a bus it owns, in a tree that is cheap to
 change. Nothing here adds a feature; `just test` passes before and after
 every item.
@@ -223,24 +223,15 @@ every item.
         all of it, and main does both. No statics, so two machines can exist
         at once.
 
-   3. Tidy pass (one commit, no behaviour change)
+   3. Tidy pass [DONE]
       Effort: S
-      Scope:
-        - a const lookup table with designated initializers
-          ([OP_LDA_IMM] = {"LDA", op_lda, addr_imm, 2}), so cpu_reset stops
-          lazily filling a global. Every slot needs an entry: Phase 3 item 5
-          fills all 256 anyway, or clang's [0 ... 255] range extension sets
-          the default.
-        - const char *name in struct Instruction
-        - byte and word typedef'd in one header (they are in two today);
-          MEM_SIZE defined once (it is in two)
-        - header guards without a leading double underscore: names like
-          __BUS_H are reserved for the compiler and libc
-        - #include "bus.h" through -Iinclude instead of "../include/bus.h"
-        - static on file-local symbols: fetch, lookup and init_lookup_table
-          are global today
-        - the function addr_abs and the field cpu->addr_abs share a name;
-          rename one
+      Now: the lookup table is const and complete at compile time, so
+        cpu_reset no longer fills it in; it stays global because the tracer
+        and the tests read it. byte and word live in types.h, MEM_SIZE in
+        bus.h. Header guards have no leading underscores, includes go through
+        -Iinclude and -Iplatforms, and fetch is static. The fields addr_abs
+        and addr_rel are now address and branch_offset, so addr_* always
+        means an addressing mode.
 
 ================================================================================
 PHASE 3: NES SKELETON  (the CPU on NES memory, no picture yet)

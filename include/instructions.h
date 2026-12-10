@@ -1,16 +1,16 @@
-#ifndef __INSTRUCTIONS_H
-#define __INSTRUCTIONS_H
+#ifndef INSTRUCTIONS_H
+#define INSTRUCTIONS_H
 
 #include "mos6502.h"
 
 struct Instruction {
-    char *name;
+    const char *name;
     byte (*operate)(MOS6502 *);
     byte (*mode)(MOS6502 *);
     byte cycles;
 };
 
-extern struct Instruction lookup[256];
+extern const struct Instruction lookup[256]; // by opcode
 
 // access
 byte op_lda(MOS6502 *cpu);
@@ -104,4 +104,4 @@ byte addr_absx(MOS6502 *cpu);
 byte addr_absy(MOS6502 *cpu);
 byte addr_indx(MOS6502 *cpu);
 byte addr_indy(MOS6502 *cpu);
-#endif // !__INSTRUCTIONS_H
+#endif // INSTRUCTIONS_H

@@ -1,4 +1,4 @@
-#include "../include/bus.h"
+#include "bus.h"
 #include "flat_memory.h"
 #include <stdio.h>
 

@@ -1,7 +1,7 @@
 #ifndef FLAT_MEMORY_H
 #define FLAT_MEMORY_H
 
-#include "../include/bus.h"
+#include "bus.h"
 #include <string.h>
 
 // The simplest thing a CPU can be wired to: 64KB of RAM and nothing else. A test

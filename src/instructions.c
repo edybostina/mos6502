@@ -1,9 +1,9 @@
-#include "../include/instructions.h"
+#include "instructions.h"
 
-byte fetch(MOS6502 *cpu)
+static byte fetch(MOS6502 *cpu)
 {
     if (lookup[cpu->opcode].mode != addr_acc) {
-        cpu->fetched_data = cpu_read(cpu, cpu->addr_abs);
+        cpu->fetched_data = cpu_read(cpu, cpu->address);
     }
     return cpu->fetched_data;
 }
@@ -11,13 +11,13 @@ byte fetch(MOS6502 *cpu)
 static inline void branch(MOS6502 *cpu)
 {
     cpu->cycles++;
-    cpu->addr_abs = cpu->pc + cpu->addr_rel;
+    cpu->address = cpu->pc + cpu->branch_offset;
 
-    if ((cpu->addr_abs & 0xFF00) != (cpu->pc & 0xFF00)) {
+    if ((cpu->address & 0xFF00) != (cpu->pc & 0xFF00)) {
         cpu->cycles++;
     }
 
-    cpu->pc = cpu->addr_abs;
+    cpu->pc = cpu->address;
 }
 
 byte addr_imp(MOS6502 *cpu)
@@ -34,25 +34,25 @@ byte addr_acc(MOS6502 *cpu)
 
 byte addr_imm(MOS6502 *cpu)
 {
-    cpu->addr_abs = cpu->pc++;
+    cpu->address = cpu->pc++;
     return 0;
 }
 
 byte addr_zp0(MOS6502 *cpu)
 {
-    cpu->addr_abs = cpu_read(cpu, cpu->pc);
+    cpu->address = cpu_read(cpu, cpu->pc);
     cpu->pc++;
-    cpu->addr_abs &= 0x00FF;
+    cpu->address &= 0x00FF;
     return 0;
 }
 
 byte addr_rel(MOS6502 *cpu)
 {
-    cpu->addr_rel = cpu_read(cpu, cpu->pc);
+    cpu->branch_offset = cpu_read(cpu, cpu->pc);
     cpu->pc++;
 
-    if (cpu->addr_rel & 0x80) {
-        cpu->addr_rel |= 0xFF00;
+    if (cpu->branch_offset & 0x80) {
+        cpu->branch_offset |= 0xFF00;
     }
 
     return 0;
@@ -68,7 +68,7 @@ byte addr_ind(MOS6502 *cpu)
     word ptr = (ptr_hi << 8) | ptr_lo;
     // NMOS bug: the pointer never carries into its high byte, so JMP ($xxFF) reads $xx00
     word ptr_next = (ptr & 0xFF00) | ((ptr + 1) & 0x00FF);
-    cpu->addr_abs = (cpu_read(cpu, ptr_next) << 8) | cpu_read(cpu, ptr);
+    cpu->address = (cpu_read(cpu, ptr_next) << 8) | cpu_read(cpu, ptr);
     return 0;
 }
 
@@ -78,13 +78,13 @@ byte addr_abs(MOS6502 *cpu)
     cpu->pc++;
     word hi = cpu_read(cpu, cpu->pc);
     cpu->pc++;
-    cpu->addr_abs = (hi << 8) | lo;
+    cpu->address = (hi << 8) | lo;
     return 0;
 }
 
 byte addr_jsr(MOS6502 *cpu)
 {
-    cpu->addr_abs = cpu_read(cpu, cpu->pc);
+    cpu->address = cpu_read(cpu, cpu->pc);
     cpu->pc++;
     return 0;
 }
@@ -95,7 +95,7 @@ byte addr_zp0x(MOS6502 *cpu)
     cpu->pc++;
 
     addr = (addr + cpu->x) & 0x00FF;
-    cpu->addr_abs = addr;
+    cpu->address = addr;
 
     return 0;
 }
@@ -106,7 +106,7 @@ byte addr_zp0y(MOS6502 *cpu)
     cpu->pc++;
 
     addr = (addr + cpu->y) & 0x00FF;
-    cpu->addr_abs = addr;
+    cpu->address = addr;
 
     return 0;
 }
@@ -119,9 +119,9 @@ byte addr_absx(MOS6502 *cpu)
     cpu->pc++;
 
     word abs_addr = (hi << 8) | lo;
-    cpu->addr_abs = abs_addr + cpu->x;
+    cpu->address = abs_addr + cpu->x;
 
-    if ((cpu->addr_abs & 0xFF00) != (hi << 8)) {
+    if ((cpu->address & 0xFF00) != (hi << 8)) {
         return 1;
     }
 
@@ -136,9 +136,9 @@ byte addr_absy(MOS6502 *cpu)
     cpu->pc++;
 
     word abs_addr = (hi << 8) | lo;
-    cpu->addr_abs = abs_addr + cpu->y;
+    cpu->address = abs_addr + cpu->y;
 
-    if ((cpu->addr_abs & 0xFF00) != (hi << 8)) {
+    if ((cpu->address & 0xFF00) != (hi << 8)) {
         return 1;
     }
 
@@ -153,7 +153,7 @@ byte addr_indx(MOS6502 *cpu)
     word lo = cpu_read(cpu, (word)(t + (word)cpu->x) & 0x00FF);
     word hi = cpu_read(cpu, (word)(t + (word)cpu->x + 1) & 0x00FF);
 
-    cpu->addr_abs = (hi << 8) | lo;
+    cpu->address = (hi << 8) | lo;
     return 0;
 }
 
@@ -166,9 +166,9 @@ byte addr_indy(MOS6502 *cpu)
     word hi = cpu_read(cpu, (t + 1) & 0x00FF);
 
     word ptr_addr = (hi << 8) | lo;
-    cpu->addr_abs = ptr_addr + cpu->y;
+    cpu->address = ptr_addr + cpu->y;
 
-    if ((cpu->addr_abs & 0xFF00) != (hi << 8)) {
+    if ((cpu->address & 0xFF00) != (hi << 8)) {
         return 1;
     }
 
@@ -228,25 +228,25 @@ byte op_plp(MOS6502 *cpu)
 
 byte op_sta(MOS6502 *cpu)
 {
-    cpu_write(cpu, cpu->addr_abs, cpu->a);
+    cpu_write(cpu, cpu->address, cpu->a);
     return 0;
 }
 
 byte op_stx(MOS6502 *cpu)
 {
-    cpu_write(cpu, cpu->addr_abs, cpu->x);
+    cpu_write(cpu, cpu->address, cpu->x);
     return 0;
 }
 
 byte op_sty(MOS6502 *cpu)
 {
-    cpu_write(cpu, cpu->addr_abs, cpu->y);
+    cpu_write(cpu, cpu->address, cpu->y);
     return 0;
 }
 
 byte op_jmp(MOS6502 *cpu)
 {
-    cpu->pc = cpu->addr_abs;
+    cpu->pc = cpu->address;
     return 0;
 }
 
@@ -478,7 +478,7 @@ byte op_asl(MOS6502 *cpu)
     if (lookup[cpu->opcode].mode == addr_acc) {
         cpu->a = temp;
     } else {
-        cpu_write(cpu, cpu->addr_abs, temp);
+        cpu_write(cpu, cpu->address, temp);
     }
 
     cpu_set_zn_flags(cpu, temp);
@@ -495,7 +495,7 @@ byte op_lsr(MOS6502 *cpu)
     if (lookup[cpu->opcode].mode == addr_acc) {
         cpu->a = temp;
     } else {
-        cpu_write(cpu, cpu->addr_abs, temp);
+        cpu_write(cpu, cpu->address, temp);
     }
 
     cpu_set_zn_flags(cpu, temp);
@@ -513,7 +513,7 @@ byte op_rol(MOS6502 *cpu)
     if (lookup[cpu->opcode].mode == addr_acc) {
         cpu->a = temp;
     } else {
-        cpu_write(cpu, cpu->addr_abs, temp);
+        cpu_write(cpu, cpu->address, temp);
     }
 
     cpu_set_zn_flags(cpu, temp);
@@ -530,7 +530,7 @@ byte op_ror(MOS6502 *cpu)
     if (lookup[cpu->opcode].mode == addr_acc) {
         cpu->a = temp;
     } else {
-        cpu_write(cpu, cpu->addr_abs, temp);
+        cpu_write(cpu, cpu->address, temp);
     }
 
     cpu_set_zn_flags(cpu, temp);
@@ -568,7 +568,7 @@ byte op_inc(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = cpu->fetched_data + 1;
-    cpu_write(cpu, cpu->addr_abs, temp & 0x00FF);
+    cpu_write(cpu, cpu->address, temp & 0x00FF);
     cpu_set_zn_flags(cpu, temp & 0x00FF);
     return 0;
 }
@@ -577,7 +577,7 @@ byte op_dec(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = cpu->fetched_data - 1;
-    cpu_write(cpu, cpu->addr_abs, temp & 0x00FF);
+    cpu_write(cpu, cpu->address, temp & 0x00FF);
     cpu_set_zn_flags(cpu, temp & 0x00FF);
     return 0;
 }
@@ -616,7 +616,7 @@ byte op_jsr(MOS6502 *cpu)
     // the JSR itself sits on the stack. PC is at that byte, the last of the JSR,
     // and that is the address RTS expects.
     cpu_push_word(cpu, cpu->pc);
-    cpu->pc = (cpu_read(cpu, cpu->pc) << 8) | cpu->addr_abs;
+    cpu->pc = (cpu_read(cpu, cpu->pc) << 8) | cpu->address;
     return 0;
 }
 

@@ -1,5 +1,5 @@
-#ifndef __PLATFORM_H
-#define __PLATFORM_H
+#ifndef PLATFORM_H
+#define PLATFORM_H
 
 #include "bus.h"
 #include <stddef.h>
@@ -24,4 +24,4 @@ struct Platform {
     int exit_code;
 };
 
-#endif // __PLATFORM_H
+#endif // PLATFORM_H

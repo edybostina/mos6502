@@ -1,7 +1,7 @@
-#include "../include/instructions.h"
-#include "../include/mos6502.h"
-#include "../include/opcodes.h"
-#include "../include/trace.h"
+#include "instructions.h"
+#include "mos6502.h"
+#include "opcodes.h"
+#include "trace.h"
 #include "flat_memory.h"
 #include <stdio.h>
 #include <string.h>
@@ -124,6 +124,15 @@ static void test_disassemble(void)
         }
 }
 
+static void test_every_opcode_has_an_entry(void)
+{
+    int missing = 0;
+    for (int i = 0; i < 256; i++) {
+        missing += !lookup[i].name || !lookup[i].operate || !lookup[i].mode || !lookup[i].cycles;
+    }
+    check_int("opcodes without an entry in the table", missing, 0);
+}
+
 static void trace_to_text(const MOS6502 *cpu, char *line, int size)
 {
     line[0] = '\0';
@@ -175,6 +184,7 @@ static void test_trace_line(void)
 
 int main(void)
 {
+    test_every_opcode_has_an_entry();
     test_disassemble();
     test_trace_line();
 

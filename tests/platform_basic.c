@@ -1,4 +1,4 @@
-#include "../platforms/platform_basic.h"
+#include "platform_basic.h"
 #include <stdio.h>
 #include <string.h>
 

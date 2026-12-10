@@ -1,5 +1,5 @@
-#ifndef __TRACE_H
-#define __TRACE_H
+#ifndef TRACE_H
+#define TRACE_H
 
 #include "mos6502.h"
 #include <stddef.h>
@@ -17,4 +17,4 @@ int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size);
 // [NMI] or [IRQ]
 void trace_line(const MOS6502 *cpu, FILE *out);
 
-#endif // __TRACE_H
+#endif // TRACE_H
