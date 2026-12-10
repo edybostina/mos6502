@@ -105,7 +105,7 @@ step API and the trace log built here.
       Note: $3469 belongs to the stock binary. Reassemble the test with other
         options and the address moves; its .lst file shows the new one. The
         run takes about a second. New test programs go in tests/ and get a
-        line in the `test` recipe; the recipe stops at the first failure.
+        line in the `_test` recipe; the recipe stops at the first failure.
 
    2. cpu_step() and a cycle counter [DONE]
       Effort: S | Unlocks: PPU sync (Phase 4), nestest's CYC column
@@ -144,12 +144,12 @@ step API and the trace log built here.
       Note: an exit port rather than jump-to-self, because a program that
         waits for an interrupt (most NES games) jumps to itself too.
 
-   5. CI and a sanitizer run
+   5. CI and a sanitizer run [DONE once its first run is green]
       Effort: S | Unlocks: trusting both machines, and gcc as well as clang
-      Scope: `just test-asan` runs the suite under ASan and UBSan. A GitHub
-        Actions workflow runs `just test` and `just test-asan` on Linux (gcc)
-        and macOS (clang) for every push and pull request.
-      Done: a phase branch merges only when both are green.
+      Now: `just test-asan` runs the same suite as `just test` under ASan and
+        UBSan, and any report fails it. .github/workflows/test.yml runs both
+        on Linux (gcc) and macOS (clang) for every push and pull request.
+      Note: a phase branch merges only when both machines are green.
 
    6. Disassembler and a nestest-format trace log
       Effort: M | Unlocks: diff-based debugging for the rest of the project

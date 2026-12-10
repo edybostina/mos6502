@@ -5,6 +5,7 @@ CC := env_var_or_default("CC", `command -v clang >/dev/null 2>&1 && echo clang |
 CFLAGS := "-Wall -Wextra -Werror -std=c11 -Iinclude -Iplatforms"
 DEBUG_FLAGS := "-g -O0 -DDEBUG"
 RELEASE_FLAGS := "-O3"
+ASAN_FLAGS := "-g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all"
 
 # Debugger (lldb if installed, else gdb), with the flag that passes arguments on
 DEBUGGER := `command -v lldb >/dev/null 2>&1 && echo "lldb --" || echo "gdb --args"`
@@ -13,6 +14,7 @@ DEBUGGER := `command -v lldb >/dev/null 2>&1 && echo "lldb --" || echo "gdb --ar
 SRC_DIR := "src"
 PLATFORM_DIR := "platforms"
 BUILD_DIR := "build"
+ASAN_DIR := BUILD_DIR + "/asan"
 BIN_DIR := "bin"
 TEST_DIR := "tests"
 TEST_ROM_DIR := TEST_DIR + "/roms"
@@ -56,17 +58,23 @@ run-debug file=EXAMPLE: debug
     @./{{TARGET}} "{{file}}"
 
 # Run the test suite
-test:
+test: (_test RELEASE_FLAGS BUILD_DIR)
+
+# Run the test suite under ASan and UBSan
+test-asan: (_test ASAN_FLAGS ASAN_DIR)
+
+# New tests go here, so that both recipes above run them
+_test flags dir:
     @echo "Running tests..."
-    @mkdir -p {{BUILD_DIR}}
-    {{CC}} {{CFLAGS}} {{RELEASE_FLAGS}} {{TEST_DIR}}/cpu_cycles.c {{CORE_SOURCES}} -o {{BUILD_DIR}}/cpu_cycles
-    @./{{BUILD_DIR}}/cpu_cycles
-    {{CC}} {{CFLAGS}} {{RELEASE_FLAGS}} {{TEST_DIR}}/bus_peek.c {{CORE_SOURCES}} -o {{BUILD_DIR}}/bus_peek
-    @./{{BUILD_DIR}}/bus_peek
-    {{CC}} {{CFLAGS}} {{RELEASE_FLAGS}} {{TEST_DIR}}/klaus.c {{CORE_SOURCES}} -o {{BUILD_DIR}}/klaus
-    @./{{BUILD_DIR}}/klaus {{TEST_ROM_DIR}}/6502_functional_test.bin
-    {{CC}} {{CFLAGS}} {{RELEASE_FLAGS}} {{SOURCES}} -o {{BUILD_DIR}}/mos6502
-    @sh {{TEST_DIR}}/front_door.sh ./{{BUILD_DIR}}/mos6502 {{BUILD_DIR}}
+    @mkdir -p {{dir}}
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/cpu_cycles.c {{CORE_SOURCES}} -o {{dir}}/cpu_cycles
+    @./{{dir}}/cpu_cycles
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/bus_peek.c {{CORE_SOURCES}} -o {{dir}}/bus_peek
+    @./{{dir}}/bus_peek
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/klaus.c {{CORE_SOURCES}} -o {{dir}}/klaus
+    @./{{dir}}/klaus {{TEST_ROM_DIR}}/6502_functional_test.bin
+    {{CC}} {{CFLAGS}} {{flags}} {{SOURCES}} -o {{dir}}/mos6502
+    @sh {{TEST_DIR}}/front_door.sh ./{{dir}}/mos6502 {{dir}}
     @echo "All tests passed"
 
 # Clean build artifacts
