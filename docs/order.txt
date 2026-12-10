@@ -27,7 +27,7 @@ retrofitting them onto state scattered through statics is painful.
 Effort is relative: S is an evening, M a few evenings, L a few weeks of them.
 
 ================================================================================
-WHERE THE TREE STANDS  (branch `platforms` at b438836, October 2026)
+WHERE THE TREE STANDS  (branch `phase-2`, December 2026)
 ================================================================================
 
 Worth keeping:
@@ -37,14 +37,12 @@ Worth keeping:
     in the table, their base cycle counts match the reference, and
     page-cross penalties flow through the (addr & op) return values as they
     should.
-  - CPU, bus and platform live in separate files with hooks between them.
-    Right instinct; Phase 2 finishes the job.
+  - The CPU knows only the Bus interface, and the platform behind it owns the
+    whole machine.
   - -Wall -Wextra -Werror, clang-format and a justfile. Keep all three.
 
 Needs work:
-  - bus.h mixes three machines' address maps: Apple II ($C000 keyboard,
-    $F800 monitor), NES ($07FF RAM mirror) and the basic platform ($FF00
-    output).
+  - Unofficial opcodes do nothing and are one byte long (Phase 3 item 5).
 
 ================================================================================
 PHASE 0: MAKE THE CPU CORRECT  [COMPLETE]
@@ -85,7 +83,7 @@ scratch check covers it until nestest does (Phase 3 item 4).
         as op_rti already did; nestest's log expects B clear after a PLP.
 
 ================================================================================
-PHASE 1: TESTS AND VISIBILITY  [COMPLETE once CI is green, item 5]
+PHASE 1: TESTS AND VISIBILITY  [COMPLETE]
 Goal: never debug blind again. Every later phase leans on the runner, the
 step API and the trace log built here.
 ================================================================================
@@ -117,11 +115,10 @@ step API and the trace log built here.
 
    3. Side-effect-free reads [DONE]
       Effort: S | Unlocks: item 6, the debugger
-      Now: bus_peek() returns what a read would, through the platform's
-        peek_hook, and takes a const Bus. Without a peek_hook it reads RAM and
-        never falls back to read_hook. bus_read lost its ignored read_only
-        argument. klaus peeks. tests/bus_peek.c checks it against a fake
-        register that clears when read.
+      Now: bus_peek() returns what a read would, through the bus's
+        peek function, and takes a const Bus. bus_read lost its ignored
+        read_only argument. klaus peeks. tests/bus_peek.c checks it against a
+        fake register that clears when read.
       Note: reading PPUSTATUS ($2002) clears vblank, and reading $4016 shifts
         the controller. A trace logger that reads those changes the program
         it is tracing.
@@ -139,7 +136,7 @@ step API and the trace log built here.
       Note: an exit port rather than jump-to-self, because a program that
         waits for an interrupt (most NES games) jumps to itself too.
 
-   5. CI and a sanitizer run [DONE once its first run is green]
+   5. CI and a sanitizer run [DONE]
       Effort: S | Unlocks: trusting both machines, and gcc as well as clang
       Now: `just test-asan` runs the same suite as `just test` under ASan and
         UBSan, and any report fails it. .github/workflows/test.yml runs both
@@ -200,54 +197,41 @@ step API and the trace log built here.
         and an original game that uses both.
 
 ================================================================================
-PHASE 2: SHAPE FOR REAL MACHINES
+PHASE 2: SHAPE FOR REAL MACHINES  [COMPLETE]
 Goal: the NES platform lands on a bus it owns, in a tree that is cheap to
 change. Nothing here adds a feature; `just test` passes before and after
 every item.
 ================================================================================
 
-   1. The platform owns the memory map
+   1. The platform owns the memory map [DONE]
       Effort: S-M | Unlocks: Phase 3 item 3
-      Scope: today Bus is a flat 64KB array, a rom_locked flag, and hooks
-        that may claim an address first. Make it an interface instead: read,
-        write and peek function pointers plus a context the platform fills
-        in. platform_basic keeps its 64KB array and the $FF00 output port.
-        The address constants in bus.h move to the platform that owns them,
-        or are deleted (the Apple II ones belong to a platform that has
-        since been removed).
-      Note: with today's fall-through, an address the NES platform forgets
-        to handle reads and writes a phantom 64KB RAM, and the game "works".
-        A real NES returns open bus there. A forgotten address should be
-        loud, not silently backed by memory the hardware does not have. The
-        CPU tests then run against a plain array with no platform code.
+      Now: Bus is an interface: read, peek and write functions, a context
+        pointer to the machine, and the interrupt lines. It has no memory, so
+        every address goes to the platform, which has to answer for all of
+        them. src/bus.c is gone. The CPU's vectors moved to mos6502.h, the
+        basic platform's addresses to platform_basic.c, and the Apple II and
+        NES ones are deleted. The CPU tests run on tests/flat_memory.h, a
+        plain 64KB array; tests/platform_basic.c checks the basic map.
+      Note: an address the NES platform forgets can no longer fall through to
+        a phantom 64KB RAM. It returns whatever the platform's last line says,
+        which on the NES is open bus (Phase 3 item 3).
 
-   2. One owner, reverse teardown
+   2. One owner, reverse teardown [DONE]
       Effort: S
-      Scope: the platform has two teardown paths: bus_destroy calls
-        platform->destroy, then main calls platform_basic_free. The order is
-        right since the front door landed, but nothing enforces it, and the
-        wrong one is a use-after-free the day the NES platform heap-allocates
-        its cartridge. Give the platform one owner and destroy things in
-        reverse order of creation.
+      Now: a platform is one allocation that starts with its Platform, which
+        holds the Bus. platform_x_create() makes it, platform->destroy() frees
+        all of it, and main does both. No statics, so two machines can exist
+        at once.
 
-   3. Tidy pass (one commit, no behaviour change)
+   3. Tidy pass [DONE]
       Effort: S
-      Scope:
-        - a const lookup table with designated initializers
-          ([OP_LDA_IMM] = {"LDA", op_lda, addr_imm, 2}), so cpu_reset stops
-          lazily filling a global. Every slot needs an entry: Phase 3 item 5
-          fills all 256 anyway, or clang's [0 ... 255] range extension sets
-          the default.
-        - const char *name in struct Instruction
-        - byte and word typedef'd in one header (they are in three today);
-          MEM_SIZE defined once (it is in two)
-        - header guards without a leading double underscore: names like
-          __BUS_H are reserved for the compiler and libc
-        - #include "bus.h" through -Iinclude instead of "../include/bus.h"
-        - static on file-local symbols: fetch, lookup and init_lookup_table
-          are global today
-        - the function addr_abs and the field cpu->addr_abs share a name;
-          rename one
+      Now: the lookup table is const and complete at compile time, so
+        cpu_reset no longer fills it in; it stays global because the tracer
+        and the tests read it. byte and word live in types.h, MEM_SIZE in
+        bus.h. Header guards have no leading underscores, includes go through
+        -Iinclude and -Iplatforms, and fetch is static. The fields addr_abs
+        and addr_rel are now address and branch_offset, so addr_* always
+        means an addressing mode.
 
 ================================================================================
 PHASE 3: NES SKELETON  (the CPU on NES memory, no picture yet)

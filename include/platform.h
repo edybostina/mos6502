@@ -1,32 +1,27 @@
-#ifndef __PLATFORM_H
-#define __PLATFORM_H
+#ifndef PLATFORM_H
+#define PLATFORM_H
 
+#include "bus.h"
 #include <stddef.h>
-#include <stdint.h>
 
-typedef uint8_t byte;
-typedef uint16_t word;
-
-typedef struct Bus Bus;
 typedef struct Platform Platform;
 
+// A machine to put the CPU in. Every platform has a create function that returns
+// one with its bus connected; destroy frees all of it. A platform keeps its state
+// in a struct that starts with its Platform, so a pointer to one is a pointer to
+// the other.
 struct Platform {
     const char *name;
+    Bus bus;
 
-    void (*init)(Bus *bus);
-    void (*destroy)(Bus *bus);
     // put a program file into the machine; returns 0 and prints why if it cannot
-    int (*load)(Bus *bus, const byte *data, size_t size);
-    int (*read_hook)(Bus *bus, word addr, byte *data);
-    // must claim the same addresses as read_hook, but change no state
-    int (*peek_hook)(const Bus *bus, word addr, byte *data);
-    int (*write_hook)(Bus *bus, word addr, byte data);
-    void (*tick)(Bus *bus, int cycles);
+    int (*load)(Platform *platform, const byte *data, size_t size);
+    // let the rest of the machine catch up with the CPU
+    void (*tick)(Platform *platform, int cycles);
+    void (*destroy)(Platform *platform);
 
     int stopped; // set by the platform when the machine should stop running
     int exit_code;
-
-    void *platform_data;
 };
 
-#endif // __PLATFORM_H
+#endif // PLATFORM_H

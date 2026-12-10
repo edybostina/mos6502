@@ -1,5 +1,5 @@
-#ifndef __OPCODES_H
-#define __OPCODES_H
+#ifndef OPCODES_H
+#define OPCODES_H
 
 #define OP_NOP 0xEA
 
@@ -194,4 +194,4 @@
 #define OP_CLD 0xD8
 #define OP_SED 0xF8
 
-#endif // !__OPCODES_H
+#endif // OPCODES_H

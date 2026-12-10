@@ -1,16 +1,14 @@
-#ifndef __MOS6502_H
-#define __MOS6502_H
+#ifndef MOS6502_H
+#define MOS6502_H
 
-#include <stdio.h>
-#include <stdint.h>
-#include <stdlib.h>
 #include "bus.h"
+#include <stdint.h>
 
-typedef uint8_t byte;
-typedef uint16_t word;
-
-#define MEM_SIZE        0x10000
 #define STACK_BASE_ADDR 0x0100
+
+#define ADDR_NMI_VECTOR   0xFFFA
+#define ADDR_RESET_VECTOR 0xFFFC
+#define ADDR_IRQ_VECTOR   0xFFFE
 
 typedef enum {
     FLAG_C = (1 << 0), // carry
@@ -45,8 +43,8 @@ typedef struct MOS6502 {
     byte cycles;       // current instruction cycles (penalties included)
     byte fetched_data; // data fetched from memory
 
-    word addr_abs; // absolute address
-    word addr_rel; // relative address for branches
+    word address;       // what the instruction works on
+    word branch_offset; // how far a branch goes, sign-extended
 
     uint64_t total_cycles; // total elapsed cycles since reset
 
@@ -119,4 +117,4 @@ static inline word cpu_pop_word(MOS6502 *cpu)
     return (hi << 8) | lo;
 }
 
-#endif // __MOS6502_H
+#endif // MOS6502_H

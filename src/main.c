@@ -1,7 +1,7 @@
-#include "../include/mos6502.h"
-#include "../include/bus.h"
-#include "../include/trace.h"
-#include "../platforms/platform_basic.h"
+#include "mos6502.h"
+#include "platform.h"
+#include "trace.h"
+#include "platform_basic.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,27 +68,23 @@ static const char *detect_platform(const byte *data, size_t size)
 static int run(Platform *platform, const byte *data, size_t size, int trace)
 {
     MOS6502 cpu;
-    Bus bus;
-    int exit_code = EXIT_USAGE;
 
-    bus_init(&bus, platform);
-
-    if (platform->load(&bus, data, size)) {
-        cpu_connect_bus(&cpu, &bus);
-        cpu_reset(&cpu);
-
-        while (!platform->stopped) {
-            if (trace) {
-                trace_line(&cpu, stderr);
-            }
-            int cycles = cpu_step(&cpu);
-            bus_tick(&bus, cycles);
-        }
-        exit_code = platform->exit_code;
+    if (!platform->load(platform, data, size)) {
+        return EXIT_USAGE;
     }
 
-    bus_destroy(&bus);
-    return exit_code;
+    cpu_connect_bus(&cpu, &platform->bus);
+    cpu_reset(&cpu);
+
+    while (!platform->stopped) {
+        if (trace) {
+            trace_line(&cpu, stderr);
+        }
+        int cycles = cpu_step(&cpu);
+        platform->tick(platform, cycles);
+    }
+
+    return platform->exit_code;
 }
 
 int main(int argc, char **argv)
@@ -132,8 +128,12 @@ int main(int argc, char **argv)
 
     if (strcmp(platform_name, "basic") == 0) {
         Platform *platform = platform_basic_create();
-        exit_code = run(platform, data, size, trace);
-        platform_basic_free(platform);
+        if (platform) {
+            exit_code = run(platform, data, size, trace);
+            platform->destroy(platform);
+        } else {
+            fprintf(stderr, "out of memory\n");
+        }
     } else if (strcmp(platform_name, "nes") == 0) {
         fprintf(stderr, "%s: the NES platform does not exist yet\n", path);
     } else {

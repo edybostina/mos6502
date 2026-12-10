@@ -1,39 +1,30 @@
-#include "../include/bus.h"
-#include "../include/mos6502.h"
+#include "bus.h"
+#include "flat_memory.h"
 #include <stdio.h>
 
-// A fake device with one register that behaves like the NES's PPUSTATUS:
-// reading it returns the status and clears it. Peeking must not.
+// A device with one register that behaves like the NES's PPUSTATUS: reading it
+// returns the status and clears it. Peeking must not.
 
 #define STATUS_ADDR 0x2002
 
 static byte device_status;
 static int device_reads;
 
-static int device_read_hook(Bus *bus, word addr, byte *data)
+static byte device_read(void *context, word addr)
 {
-    (void)bus;
-
     if (addr == STATUS_ADDR) {
-        *data = device_status;
+        byte status = device_status;
         device_status = 0x00;
         device_reads++;
-        return 1;
+        return status;
     }
 
-    return 0;
+    return flat_read(context, addr);
 }
 
-static int device_peek_hook(const Bus *bus, word addr, byte *data)
+static byte device_peek(const void *context, word addr)
 {
-    (void)bus;
-
-    if (addr == STATUS_ADDR) {
-        *data = device_status;
-        return 1;
-    }
-
-    return 0;
+    return addr == STATUS_ADDR ? device_status : flat_peek(context, addr);
 }
 
 static int failures = 0;
@@ -48,66 +39,22 @@ static void check(const char *name, int got, int expected)
     }
 }
 
-static void test_peek_has_no_side_effects(void)
-{
-    Platform device = {.read_hook = device_read_hook, .peek_hook = device_peek_hook};
-    Bus bus;
-    bus_init(&bus, &device);
-    device_status = 0x80;
-    device_reads = 0;
-
-    check("first peek sees the status", bus_peek(&bus, STATUS_ADDR), 0x80);
-    check("second peek still sees it", bus_peek(&bus, STATUS_ADDR), 0x80);
-    check("peeking never calls read_hook", device_reads, 0);
-    check("a real read sees the status", bus_read(&bus, STATUS_ADDR), 0x80);
-    check("a peek sees that the read cleared it", bus_peek(&bus, STATUS_ADDR), 0x00);
-
-    bus_destroy(&bus);
-}
-
-static void test_unclaimed_address_peeks_ram(void)
-{
-    Platform device = {.read_hook = device_read_hook, .peek_hook = device_peek_hook};
-    Bus bus;
-    bus_init(&bus, &device);
-
-    bus_write(&bus, 0x1234, 0x42);
-    check("peek falls through to RAM", bus_peek(&bus, 0x1234), 0x42);
-
-    bus_destroy(&bus);
-}
-
-static void test_no_peek_hook(void)
-{
-    Platform device = {.read_hook = device_read_hook};
-    Bus bus;
-    bus_init(&bus, &device);
-    device_status = 0x80;
-    device_reads = 0;
-
-    check("without a peek_hook, peek reads RAM", bus_peek(&bus, STATUS_ADDR), 0x00);
-    check("without a peek_hook, read_hook is not called", device_reads, 0);
-
-    bus_destroy(&bus);
-}
-
-static void test_no_platform(void)
-{
-    Bus bus;
-    bus_init(&bus, NULL);
-
-    bus_write(&bus, 0x1234, 0x42);
-    check("peek without a platform", bus_peek(&bus, 0x1234), 0x42);
-
-    bus_destroy(&bus);
-}
-
 int main(void)
 {
-    test_peek_has_no_side_effects();
-    test_unclaimed_address_peeks_ram();
-    test_no_peek_hook();
-    test_no_platform();
+    static FlatMemory memory;
+    flat_init(&memory);
+    memory.bus.read = device_read;
+    memory.bus.peek = device_peek;
+    device_status = 0x80;
+
+    check("first peek sees the status", bus_peek(&memory.bus, STATUS_ADDR), 0x80);
+    check("second peek still sees it", bus_peek(&memory.bus, STATUS_ADDR), 0x80);
+    check("peeking does no real read", device_reads, 0);
+    check("a real read sees the status", bus_read(&memory.bus, STATUS_ADDR), 0x80);
+    check("a peek sees that the read cleared it", bus_peek(&memory.bus, STATUS_ADDR), 0x00);
+
+    bus_write(&memory.bus, 0x1234, 0x42);
+    check("peek sees RAM", bus_peek(&memory.bus, 0x1234), 0x42);
 
     if (failures != 0) {
         printf("FAIL  bus peek: %d of %d checks failed\n", failures, total_checks);

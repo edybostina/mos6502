@@ -1,5 +1,6 @@
-#include "../include/instructions.h"
-#include "../include/mos6502.h"
+#include "instructions.h"
+#include "mos6502.h"
+#include "flat_memory.h"
 #include <stdio.h>
 
 // Klaus Dormann's 6502 functional test (tests/roms/README.txt). Every failing
@@ -35,11 +36,11 @@ int main(int argc, char **argv)
     }
 
     MOS6502 cpu;
-    Bus bus;
+    static FlatMemory memory;
 
-    bus_init(&bus, NULL);
-    cpu_connect_bus(&cpu, &bus);
-    bus_load_data(&bus, 0x0000, image, MEM_SIZE);
+    flat_init(&memory);
+    cpu_connect_bus(&cpu, &memory.bus);
+    flat_load(&memory, 0x0000, image, MEM_SIZE);
 
     cpu_reset(&cpu);
     cpu.pc = START_ADDR;
@@ -65,11 +66,11 @@ int main(int argc, char **argv)
         if (trapped) {
             printf(
                 "FAIL  6502 functional test: trapped at $%04X in test $%02X (success is $%04X)\n",
-                pc, bus_peek(&bus, TEST_CASE_ADDR), SUCCESS_ADDR);
+                pc, bus_peek(&memory.bus, TEST_CASE_ADDR), SUCCESS_ADDR);
         } else {
             printf("FAIL  6502 functional test: no trap after %llu instructions (PC=$%04X, test "
                    "$%02X)\n",
-                   instructions, cpu.pc, bus_peek(&bus, TEST_CASE_ADDR));
+                   instructions, cpu.pc, bus_peek(&memory.bus, TEST_CASE_ADDR));
         }
 
         printf("      %s  A=%02X X=%02X Y=%02X SP=%02X P=%02X\n", lookup[cpu.opcode].name, cpu.a,
@@ -81,6 +82,5 @@ int main(int argc, char **argv)
         printf("\n");
     }
 
-    bus_destroy(&bus);
     return passed ? 0 : 1;
 }

@@ -1,7 +1,8 @@
-#include "../include/instructions.h"
-#include "../include/mos6502.h"
-#include "../include/opcodes.h"
-#include "../include/trace.h"
+#include "instructions.h"
+#include "mos6502.h"
+#include "opcodes.h"
+#include "trace.h"
+#include "flat_memory.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -9,16 +10,11 @@ static int failures = 0;
 static int total_checks = 0;
 static int real_reads = 0;
 
-static int count_reads(Bus *bus, word addr, byte *data)
+static byte counting_read(void *context, word addr)
 {
-    (void)bus;
-    (void)addr;
-    (void)data;
     real_reads++;
-    return 0;
+    return flat_read(context, addr);
 }
-
-static Platform counting_platform = {.read_hook = count_reads};
 
 typedef struct {
     const char *expected;
@@ -97,15 +93,16 @@ static void test_disassemble(void)
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         const Case *c = &cases[i];
         MOS6502 cpu;
-        Bus bus;
-        bus_init(&bus, &counting_platform);
-        cpu_connect_bus(&cpu, &bus);
+        FlatMemory memory;
+        flat_init(&memory);
+        memory.bus.read = counting_read;
+        cpu_connect_bus(&cpu, &memory.bus);
         cpu_reset(&cpu);
 
         for (int j = 0; j < 3; j++) {
-            bus_write(&bus, c->memory[j].addr, c->memory[j].data);
+            bus_write(&memory.bus, c->memory[j].addr, c->memory[j].data);
         }
-        bus_load_data(&bus, c->pc, c->code, sizeof(c->code));
+        flat_load(&memory, c->pc, c->code, sizeof(c->code));
         cpu.pc = c->pc;
         cpu.x = c->x;
         cpu.y = c->y;
@@ -118,14 +115,21 @@ static void test_disassemble(void)
 
         // the length must be what the CPU itself consumes; jumps and taken
         // branches move PC elsewhere
-        if (c->code[0] != OP_JMP_ABS && c->code[0] != OP_JMP_IND && c->code[0] != OP_JSR &&
-            c->code[0] != OP_BNE) {
+        if (c->code[0] != OP_JMP_ABS && c->code[0] != OP_JMP_IND && c->code[0] != OP_JSR
+            && c->code[0] != OP_BNE) {
             cpu_step(&cpu);
             check_int(c->expected, length, (word)(cpu.pc - c->pc));
         }
-
-        bus_destroy(&bus);
     }
+}
+
+static void test_every_opcode_has_an_entry(void)
+{
+    int missing = 0;
+    for (int i = 0; i < 256; i++) {
+        missing += !lookup[i].name || !lookup[i].operate || !lookup[i].mode || !lookup[i].cycles;
+    }
+    check_int("opcodes without an entry in the table", missing, 0);
 }
 
 static void trace_to_text(const MOS6502 *cpu, char *line, int size)
@@ -147,15 +151,16 @@ static void trace_to_text(const MOS6502 *cpu, char *line, int size)
 static void test_trace_line(void)
 {
     MOS6502 cpu;
-    Bus bus;
-    bus_init(&bus, &counting_platform);
-    cpu_connect_bus(&cpu, &bus);
+    FlatMemory memory;
+    flat_init(&memory);
+    memory.bus.read = counting_read;
+    cpu_connect_bus(&cpu, &memory.bus);
     cpu_reset(&cpu);
 
     const byte code[] = {OP_JMP_ABS, 0xF5, 0xC5};
-    bus_load_data(&bus, 0xC000, code, sizeof(code));
+    flat_load(&memory, 0xC000, code, sizeof(code));
     const byte code2[] = {OP_LDX_IMM, 0x00, 0x02}; // $02 is unofficial
-    bus_load_data(&bus, 0xC5F5, code2, sizeof(code2));
+    flat_load(&memory, 0xC5F5, code2, sizeof(code2));
     cpu.pc = 0xC000;
 
     char line[128];
@@ -174,12 +179,11 @@ static void test_trace_line(void)
     trace_to_text(&cpu, line, sizeof(line));
     check_text(line, "C5F7  02       *XXX                             "
                      "A:00 X:00 Y:00 P:26 SP:FD CYC:12\n");
-
-    bus_destroy(&bus);
 }
 
 int main(void)
 {
+    test_every_opcode_has_an_entry();
     test_disassemble();
     test_trace_line();
 

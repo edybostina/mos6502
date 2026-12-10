@@ -1,5 +1,6 @@
-#include "../include/instructions.h"
-#include "../include/mos6502.h"
+#include "instructions.h"
+#include "mos6502.h"
+#include "flat_memory.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,13 +36,12 @@ typedef struct {
 static Cell writes[MAX_CELLS]; // what the instruction wrote
 static int write_count;
 
-static int log_write(Bus *bus, word addr, byte data)
+static void log_write(void *context, word addr, byte data)
 {
-    (void)bus;
     if (write_count < MAX_CELLS) {
         writes[write_count++] = (Cell){addr, data};
     }
-    return 0;
+    flat_write(context, addr, data);
 }
 
 // The parse functions move *text past what they read and return 0 on bad input
@@ -71,8 +71,9 @@ static int parse_bar(const char **text)
 static int parse_registers(const char **text, Registers *r)
 {
     unsigned long pc, a, x, y, sp, p;
-    if (!parse_hex(text, 0xFFFF, &pc) || !parse_hex(text, 0xFF, &a) || !parse_hex(text, 0xFF, &x) ||
-        !parse_hex(text, 0xFF, &y) || !parse_hex(text, 0xFF, &sp) || !parse_hex(text, 0xFF, &p)) {
+    if (!parse_hex(text, 0xFFFF, &pc) || !parse_hex(text, 0xFF, &a) || !parse_hex(text, 0xFF, &x)
+        || !parse_hex(text, 0xFF, &y) || !parse_hex(text, 0xFF, &sp)
+        || !parse_hex(text, 0xFF, &p)) {
         return 0;
     }
     *r = (Registers){pc, a, x, y, sp, p};
@@ -84,8 +85,8 @@ static int parse_cells(const char **text, Cell *cells, int *count)
     *count = 0;
     while (**text != '|') {
         unsigned long addr, data;
-        if (*count == MAX_CELLS || !parse_hex(text, 0xFFFF, &addr) || *(*text)++ != ':' ||
-            !parse_hex(text, 0xFF, &data)) {
+        if (*count == MAX_CELLS || !parse_hex(text, 0xFFFF, &addr) || *(*text)++ != ':'
+            || !parse_hex(text, 0xFF, &data)) {
             return 0;
         }
         cells[(*count)++] = (Cell){addr, data};
@@ -97,11 +98,10 @@ static int parse_cells(const char **text, Cell *cells, int *count)
 static int parse_case(const char *text, Case *c)
 {
     unsigned long opcode;
-    if (!parse_hex(&text, 0xFF, &opcode) || !parse_bar(&text) ||
-        !parse_registers(&text, &c->start) || !parse_bar(&text) ||
-        !parse_cells(&text, c->memory, &c->memory_count) || !parse_bar(&text) ||
-        !parse_registers(&text, &c->end) || !parse_bar(&text) ||
-        !parse_cells(&text, c->changes, &c->change_count) || !parse_bar(&text)) {
+    if (!parse_hex(&text, 0xFF, &opcode) || !parse_bar(&text) || !parse_registers(&text, &c->start)
+        || !parse_bar(&text) || !parse_cells(&text, c->memory, &c->memory_count)
+        || !parse_bar(&text) || !parse_registers(&text, &c->end) || !parse_bar(&text)
+        || !parse_cells(&text, c->changes, &c->change_count) || !parse_bar(&text)) {
         return 0;
     }
     c->opcode = opcode;
@@ -134,12 +134,10 @@ static void print_registers(const char *label, Registers r, int cycles)
 }
 
 // Memory is all zeros before and after. Prints what went wrong if show is set.
-static int run_case(MOS6502 *cpu, const Case *c, int show, const char *file, int line)
+static int run_case(MOS6502 *cpu, byte *memory, const Case *c, int show, const char *file, int line)
 {
-    Bus *bus = cpu->bus;
-
     for (int i = 0; i < c->memory_count; i++) {
-        bus->ram[c->memory[i].addr] = c->memory[i].data;
+        memory[c->memory[i].addr] = c->memory[i].data;
     }
     cpu->pc = c->start.pc;
     cpu->a = c->start.a;
@@ -152,8 +150,8 @@ static int run_case(MOS6502 *cpu, const Case *c, int show, const char *file, int
     int cycles = cpu_step(cpu);
 
     Registers got = {cpu->pc, cpu->a, cpu->x, cpu->y, cpu->sp, cpu->status};
-    int registers_ok = got.pc == c->end.pc && got.a == c->end.a && got.x == c->end.x &&
-                       got.y == c->end.y && got.sp == c->end.sp && got.p == c->end.p;
+    int registers_ok = got.pc == c->end.pc && got.a == c->end.a && got.x == c->end.x
+                       && got.y == c->end.y && got.sp == c->end.sp && got.p == c->end.p;
     int ok = registers_ok && cycles == c->cycles;
 
     if (!ok && show) {
@@ -171,10 +169,10 @@ static int run_case(MOS6502 *cpu, const Case *c, int show, const char *file, int
         if (!want) {
             want = find_cell(c->memory, c->memory_count, addr);
         }
-        if (!want || bus->ram[addr] != want->data) {
+        if (!want || memory[addr] != want->data) {
             if (show) {
                 printf("FAIL  %s:%d: %02X %s: $%04X holds %02X, ", file, line, c->opcode,
-                       lookup[c->opcode].name, addr, bus->ram[addr]);
+                       lookup[c->opcode].name, addr, memory[addr]);
                 if (want) {
                     printf("expected %02X\n", want->data);
                 } else {
@@ -187,10 +185,10 @@ static int run_case(MOS6502 *cpu, const Case *c, int show, const char *file, int
     }
 
     for (int i = 0; i < c->memory_count; i++) {
-        bus->ram[c->memory[i].addr] = 0;
+        memory[c->memory[i].addr] = 0;
     }
     for (int i = 0; i < write_count; i++) {
-        bus->ram[writes[i].addr] = 0;
+        memory[writes[i].addr] = 0;
     }
     return ok;
 }
@@ -202,13 +200,13 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    static Platform platform = {.write_hook = log_write};
     static int cases[256], failures[256];
     MOS6502 cpu;
-    Bus bus;
+    static FlatMemory memory;
 
-    bus_init(&bus, &platform);
-    cpu_connect_bus(&cpu, &bus);
+    flat_init(&memory);
+    memory.bus.write = log_write;
+    cpu_connect_bus(&cpu, &memory.bus);
     cpu_reset(&cpu);
 
     for (int i = 1; i < argc; i++) {
@@ -226,7 +224,8 @@ int main(int argc, char **argv)
                 return 2;
             }
             cases[c.opcode]++;
-            if (!run_case(&cpu, &c, failures[c.opcode] < SHOWN_PER_OPCODE, argv[i], line)) {
+            int show = failures[c.opcode] < SHOWN_PER_OPCODE;
+            if (!run_case(&cpu, memory.bytes, &c, show, argv[i], line)) {
                 failures[c.opcode]++;
             }
         }
@@ -242,8 +241,6 @@ int main(int argc, char **argv)
             printf("FAIL  %02X %s: %d of %d cases\n", i, lookup[i].name, failures[i], cases[i]);
         }
     }
-
-    bus_destroy(&bus);
 
     if (opcodes < OFFICIAL_OPCODES) {
         printf("FAIL  opcodes: cases for %d opcodes, expected at least %d\n", opcodes,
