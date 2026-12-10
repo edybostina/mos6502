@@ -20,7 +20,7 @@ TEST_DIR := "tests"
 TEST_ROM_DIR := TEST_DIR + "/roms"
 
 # Source files
-CORE_SOURCES := SRC_DIR + "/mos6502.c " + SRC_DIR + "/bus.c " + SRC_DIR + "/instructions.c " + SRC_DIR + "/trace.c"
+CORE_SOURCES := SRC_DIR + "/mos6502.c " + SRC_DIR + "/instructions.c " + SRC_DIR + "/trace.c"
 SOURCES := SRC_DIR + "/main.c " + CORE_SOURCES + " " + PLATFORM_DIR + "/platform_basic.c"
 
 # Output binary
@@ -82,6 +82,8 @@ _test flags dir:
     @./{{dir}}/cpu_cycles
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/bus_peek.c {{CORE_SOURCES}} -o {{dir}}/bus_peek
     @./{{dir}}/bus_peek
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/platform_basic.c {{PLATFORM_DIR}}/platform_basic.c -o {{dir}}/platform_basic
+    @./{{dir}}/platform_basic
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/interrupts.c {{CORE_SOURCES}} -o {{dir}}/interrupts
     @./{{dir}}/interrupts
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/trace.c {{CORE_SOURCES}} -o {{dir}}/trace

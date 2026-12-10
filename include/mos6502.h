@@ -12,6 +12,10 @@ typedef uint16_t word;
 #define MEM_SIZE        0x10000
 #define STACK_BASE_ADDR 0x0100
 
+#define ADDR_NMI_VECTOR   0xFFFA
+#define ADDR_RESET_VECTOR 0xFFFC
+#define ADDR_IRQ_VECTOR   0xFFFE
+
 typedef enum {
     FLAG_C = (1 << 0), // carry
     FLAG_Z = (1 << 1), // zero

@@ -3,7 +3,7 @@
 
 #include "../include/platform.h"
 
+// Returns NULL if there is no memory for it
 Platform *platform_basic_create(void);
-void platform_basic_free(Platform *platform);
 
 #endif // __PLATFORM_BASIC_H
