@@ -50,9 +50,7 @@ Needs work:
     output).
   - The CPU cannot take interrupts yet (Phase 1 item 5).
   - main.c halts by peeking memory for a BRK opcode, so no program it runs
-    can use BRK, and the peek goes through the same bus path as a real read.
-    Once reads have side effects (any PPU register), peeking changes the
-    machine.
+    can use BRK (Phase 2 item 3).
 
 ================================================================================
 PHASE 0: MAKE THE CPU CORRECT  [COMPLETE]
@@ -123,10 +121,13 @@ step API and the trace log built here.
         penalties; klaus reports cpu.total_cycles (96241374, its old sum
         plus reset's 7).
 
-   3. Side-effect-free reads
+   3. Side-effect-free reads [DONE]
       Effort: S | Unlocks: items 4-5, the debugger
-      Scope: bus_read takes read_only and ignores it (include/bus.h:48). Make
-        it a real bus_peek() that platforms honour.
+      Now: bus_peek() returns what a read would, through the platform's
+        peek_hook, and takes a const Bus. Without a peek_hook it reads RAM and
+        never falls back to read_hook. bus_read lost its ignored read_only
+        argument. main.c's BRK check and klaus peek. tests/bus_peek.c checks
+        it against a fake register that clears when read.
       Note: reading PPUSTATUS ($2002) clears vblank, and reading $4016 shifts
         the controller. A trace logger that reads those changes the program
         it is tracing.

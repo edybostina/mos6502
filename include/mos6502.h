@@ -59,7 +59,7 @@ int cpu_step(MOS6502 *cpu);
 
 static inline byte cpu_read(MOS6502 *cpu, word addr)
 {
-    return bus_read(cpu->bus, addr, 0);
+    return bus_read(cpu->bus, addr);
 }
 
 static inline word cpu_read_word(MOS6502 *cpu, word addr)

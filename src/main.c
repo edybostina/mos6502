@@ -40,7 +40,7 @@ int main(void)
 
     printf("--- Booting up... ---\n");
 
-    while (cpu_read(&cpu, cpu.pc) != OP_BRK) {
+    while (bus_peek(&bus, cpu.pc) != OP_BRK) {
         int cycles = cpu_step(&cpu);
         bus_tick(&bus, cycles);
     }

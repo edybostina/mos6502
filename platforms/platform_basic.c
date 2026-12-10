@@ -11,6 +11,14 @@ static int basic_read_hook(Bus *bus, word addr, byte *data)
     return 0;
 }
 
+static int basic_peek_hook(const Bus *bus, word addr, byte *data)
+{
+    (void)bus;
+    (void)addr;
+    (void)data;
+    return 0;
+}
+
 static int basic_write_hook(Bus *bus, word addr, byte data)
 {
     (void)bus;
@@ -44,6 +52,7 @@ static Platform basic_platform = {.name = "basic platform",
                                   .init = basic_init,
                                   .destroy = basic_destroy,
                                   .read_hook = basic_read_hook,
+                                  .peek_hook = basic_peek_hook,
                                   .write_hook = basic_write_hook,
                                   .tick = basic_tick,
                                   .platform_data = NULL};

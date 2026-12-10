@@ -65,11 +65,11 @@ int main(int argc, char **argv)
         if (trapped) {
             printf(
                 "FAIL  6502 functional test: trapped at $%04X in test $%02X (success is $%04X)\n",
-                pc, cpu_read(&cpu, TEST_CASE_ADDR), SUCCESS_ADDR);
+                pc, bus_peek(&bus, TEST_CASE_ADDR), SUCCESS_ADDR);
         } else {
             printf("FAIL  6502 functional test: no trap after %llu instructions (PC=$%04X, test "
                    "$%02X)\n",
-                   instructions, cpu.pc, cpu_read(&cpu, TEST_CASE_ADDR));
+                   instructions, cpu.pc, bus_peek(&bus, TEST_CASE_ADDR));
         }
 
         printf("      %s  A=%02X X=%02X Y=%02X SP=%02X P=%02X\n", lookup[cpu.opcode].name, cpu.a,

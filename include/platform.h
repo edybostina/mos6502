@@ -15,6 +15,8 @@ struct Platform {
     void (*init)(Bus *bus);
     void (*destroy)(Bus *bus);
     int (*read_hook)(Bus *bus, word addr, byte *data);
+    // must claim the same addresses as read_hook, but change no state
+    int (*peek_hook)(const Bus *bus, word addr, byte *data);
     int (*write_hook)(Bus *bus, word addr, byte data);
     void (*tick)(Bus *bus, int cycles);
 
