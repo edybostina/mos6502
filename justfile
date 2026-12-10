@@ -1,10 +1,13 @@
 # MOS6502 Emulator Build System
 
-# Compiler and flags
-CC := "clang"
+# Compiler and flags (clang if installed, else the system cc; override with CC=...)
+CC := env_var_or_default("CC", `command -v clang >/dev/null 2>&1 && echo clang || echo cc`)
 CFLAGS := "-Wall -Wextra -Werror -std=c11 -Iinclude -Iplatforms"
 DEBUG_FLAGS := "-g -O0 -DDEBUG"
 RELEASE_FLAGS := "-O3"
+
+# Debugger (lldb if installed, else gdb)
+DEBUGGER := `command -v lldb >/dev/null 2>&1 && echo lldb || echo gdb`
 
 # Directories
 SRC_DIR := "src"
@@ -71,9 +74,9 @@ format:
     @find src include platforms tests -name "*.c" -o -name "*.h" | xargs clang-format -i
     @echo "Code formatted"
 
-# Run with debugger (lldb on macOS)
+# Run with debugger (lldb or gdb, whichever is installed)
 gdb: debug
-    lldb {{TARGET}}
+    {{DEBUGGER}} {{TARGET}}
 
 # Check for memory leaks with valgrind (if installed)
 valgrind: debug
