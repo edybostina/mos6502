@@ -26,6 +26,9 @@ expect() {
 # 15 bytes at $FFF1. The reset vector points at a BRK ($FFF9), whose handler
 # ($FFF1) prints '*' and exits with its code, 42: LDA #$2A, STA $FF00, STA $FF01
 printf '\251\052\215\000\377\215\001\377\000\000\000\371\377\361\377' >"$tmp/brk.bin"
+# 19 bytes at $FFED. Waits for the 60 Hz counter at $FF02 to change, then exits
+# with code 7: LDA $FF02, CMP $FF02, BEQ back to the CMP, LDA #7, STA $FF01
+printf '\255\002\377\315\002\377\360\373\251\007\215\001\377\000\000\355\377\000\000' >"$tmp/frame.bin"
 printf 'NES\032\001\001\000\000' >"$tmp/game.nes"
 printf 'abc' >"$tmp/short.bin"
 dd if=/dev/zero of="$tmp/long.bin" bs=65537 count=1 2>/dev/null
@@ -33,6 +36,13 @@ dd if=/dev/zero of="$tmp/long.bin" bs=65537 count=1 2>/dev/null
 expect "hello" 0 "Hello World!" examples/hello.bin
 expect "hello, platform given" 0 "Hello World!" --platform basic examples/hello.bin
 expect "BRK runs, exit code comes back" 42 "*" "$tmp/brk.bin"
+checks=$((checks + 1))
+"$bin" "$tmp/frame.bin"
+code=$?
+if [ "$code" -ne 7 ]; then
+    echo "FAIL  the frame counter counts: exit code $code (expected 7)"
+    failures=$((failures + 1))
+fi
 expect "iNES header picks the NES" 2 "NES platform" "$tmp/game.nes"
 expect "--platform beats the header" 2 "NES platform" --platform nes examples/hello.bin
 expect "unknown platform" 2 "unknown platform: c64" --platform c64 examples/hello.bin
