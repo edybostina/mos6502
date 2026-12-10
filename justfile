@@ -52,6 +52,10 @@ run file=EXAMPLE: build
     @echo "Running emulator..."
     @./{{TARGET}} "{{file}}"
 
+# Reassemble the examples (requires cc65)
+examples:
+    @sh examples/src/build.sh {{BUILD_DIR}}/examples
+
 # Run with debug build
 run-debug file=EXAMPLE: debug
     @echo "Running debug build..."

@@ -135,8 +135,7 @@ step API and the trace log built here.
         recognised and refused until Phase 3. A basic program is a raw image
         ending at $FFFF, vectors included; a write to $FF00 prints a byte, a
         write to $FF01 stops with that exit code. The hello world is
-        examples/hello.bin (listing in hello.lst). tests/front_door.sh runs
-        the real binary.
+        examples/hello.bin. tests/front_door.sh runs the real binary.
       Note: an exit port rather than jump-to-self, because a program that
         waits for an interrupt (most NES games) jumps to itself too.
 
@@ -192,9 +191,13 @@ step API and the trace log built here.
         Klaus checks results, not timing; these check both.
 
    INTERMISSION: cool programs
-      A session just for demos like examples/fire.bin, once Phase 1 is done.
-      Start by picking an assembler (ca65, for one), so that examples/ holds
-      sources instead of hand-made listings.
+      Now: examples/ has a demo reel (Mandelbrot zoom, plasma, a 3D solid,
+        stars with a scroller, Life, the fire), each effect on its own, and
+        1000 digits of pi. `just examples` assembles them with ca65, which
+        NES homebrew uses too. For them, the basic platform got a 60 Hz
+        counter at $FF02 and sends its output in batches.
+      Next: a keyboard port and a 60 Hz timer interrupt on the basic platform,
+        and an original game that uses both.
 
 ================================================================================
 PHASE 2: SHAPE FOR REAL MACHINES
