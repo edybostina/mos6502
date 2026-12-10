@@ -82,6 +82,13 @@ byte addr_abs(MOS6502 *cpu)
     return 0;
 }
 
+byte addr_jsr(MOS6502 *cpu)
+{
+    cpu->addr_abs = cpu_read(cpu, cpu->pc);
+    cpu->pc++;
+    return 0;
+}
+
 byte addr_zp0x(MOS6502 *cpu)
 {
     word addr = cpu_read(cpu, cpu->pc);
@@ -605,9 +612,11 @@ byte op_dey(MOS6502 *cpu)
 
 byte op_jsr(MOS6502 *cpu)
 {
-    word ret_addr = cpu->pc - 1;
-    cpu_push_word(cpu, ret_addr);
-    cpu->pc = cpu->addr_abs;
+    // The chip pushes before it reads the target's high byte, which matters when
+    // the JSR itself sits on the stack. PC is at that byte, the last of the JSR,
+    // and that is the address RTS expects.
+    cpu_push_word(cpu, cpu->pc);
+    cpu->pc = (cpu_read(cpu, cpu->pc) << 8) | cpu->addr_abs;
     return 0;
 }
 

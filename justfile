@@ -63,6 +63,13 @@ test: (_test RELEASE_FLAGS BUILD_DIR)
 # Run the test suite under ASan and UBSan
 test-asan: (_test ASAN_FLAGS ASAN_DIR)
 
+# Run every per-opcode case, 1.5 million of them (downloads 130MB the first time)
+test-opcodes:
+    python3 {{TEST_DIR}}/opcodes/fetch.py
+    @mkdir -p {{BUILD_DIR}}
+    {{CC}} {{CFLAGS}} {{RELEASE_FLAGS}} {{TEST_DIR}}/opcodes.c {{CORE_SOURCES}} -o {{BUILD_DIR}}/opcodes
+    @./{{BUILD_DIR}}/opcodes {{TEST_DIR}}/opcodes/full/*.txt
+
 # New tests go here, so that both recipes above run them
 _test flags dir:
     @echo "Running tests..."
@@ -75,6 +82,8 @@ _test flags dir:
     @./{{dir}}/interrupts
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/trace.c {{CORE_SOURCES}} -o {{dir}}/trace
     @./{{dir}}/trace
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/opcodes.c {{CORE_SOURCES}} -o {{dir}}/opcodes
+    @./{{dir}}/opcodes {{TEST_DIR}}/opcodes/sample.txt
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/klaus.c {{CORE_SOURCES}} -o {{dir}}/klaus
     @./{{dir}}/klaus {{TEST_ROM_DIR}}/6502_functional_test.bin
     {{CC}} {{CFLAGS}} {{flags}} {{SOURCES}} -o {{dir}}/mos6502

@@ -179,7 +179,7 @@ void init_lookup_table()
     lookup[OP_JMP_ABS] = (struct Instruction){"JMP", op_jmp, addr_abs, 3};
     lookup[OP_JMP_IND] = (struct Instruction){"JMP", op_jmp, addr_ind, 5};
 
-    lookup[OP_JSR] = (struct Instruction){"JSR", op_jsr, addr_abs, 6};
+    lookup[OP_JSR] = (struct Instruction){"JSR", op_jsr, addr_jsr, 6};
     lookup[OP_RTS] = (struct Instruction){"RTS", op_rts, addr_imp, 6};
 
     lookup[OP_BRK] = (struct Instruction){"BRK", op_brk, addr_imp, 7};

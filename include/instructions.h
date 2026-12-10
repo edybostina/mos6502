@@ -95,6 +95,7 @@ byte addr_acc(MOS6502 *cpu); // accumulator
 byte addr_imm(MOS6502 *cpu); // immediate
 byte addr_zp0(MOS6502 *cpu); // zero page
 byte addr_abs(MOS6502 *cpu); // absolute
+byte addr_jsr(MOS6502 *cpu); // absolute, but op_jsr reads the high byte
 byte addr_rel(MOS6502 *cpu); // relative
 byte addr_ind(MOS6502 *cpu); // indirect
 byte addr_zp0x(MOS6502 *cpu);

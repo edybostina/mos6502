@@ -61,7 +61,7 @@ int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size)
                  bus_peek(bus, target));
         return 2;
     }
-    if (ins->mode == addr_abs) {
+    if (ins->mode == addr_abs || ins->mode == addr_jsr) {
         if (ins->operate == op_jmp || ins->operate == op_jsr) {
             snprintf(text, size, "%s $%04X", name, abs);
         } else {

@@ -42,8 +42,6 @@ Worth keeping:
   - -Wall -Wextra -Werror, clang-format and a justfile. Keep all three.
 
 Needs work:
-  - `just test` checks results on every official opcode but timing on only a
-    few; Phase 1 item 8 and nestest (Phase 3 item 4) cover that.
   - bus.h mixes three machines' address maps: Apple II ($C000 keyboard,
     $F800 monitor), NES ($07FF RAM mirror) and the basic platform ($FF00
     output).
@@ -87,7 +85,7 @@ scratch check covers it until nestest does (Phase 3 item 4).
         as op_rti already did; nestest's log expects B clear after a PLP.
 
 ================================================================================
-PHASE 1: TESTS AND VISIBILITY
+PHASE 1: TESTS AND VISIBILITY  [COMPLETE once CI is green, item 5]
 Goal: never debug blind again. Every later phase leans on the runner, the
 step API and the trace log built here.
 ================================================================================
@@ -178,14 +176,20 @@ step API and the trace log built here.
         BRK or IRQ already under way, the exact cycle the lines are sampled
         in, and the IRQ delay after a taken branch.
 
-   8. Per-opcode tests
+   8. Per-opcode tests [DONE]
       Effort: M | Unlocks: exact cycle counts, Phase 3 item 7
-      Scope: the SingleStepTests 65x02 suite gives thousands of JSON cases
-        per opcode: start state, end state, and every bus access cycle by
-        cycle (compare only the count to begin with). Read them with a
-        single-file JSON parser such as cJSON, or convert them to a binary
-        format with a script. Start with the official opcodes.
-      Note: Klaus checks results, not timing; these check both.
+      Now: tests/opcodes.c runs cases from the SingleStepTests 65x02 suite and
+        compares registers, memory and cycle count. `just test` runs a
+        committed sample of 20 per opcode; `just test-opcodes` downloads and
+        runs all 10,000 per opcode, and all 1.51M pass. fetch.py converts the
+        JSON to one line of text per case (tests/opcodes/README.txt) and takes
+        its opcode list from opcodes.h, so unofficial ones join by being added
+        there (Phase 3 item 5).
+      Note: the full run found a JSR bug nothing else had: the chip pushes the
+        return address before it reads the target's high byte, so a JSR
+        running on the stack can overwrite its own operand. The bus accesses
+        are in the data too, and only counted until Phase 3 item 7.
+        Klaus checks results, not timing; these check both.
 
    INTERMISSION: cool programs
       A session just for demos like examples/fire.bin, once Phase 1 is done.
