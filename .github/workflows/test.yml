@@ -1,0 +1,34 @@
+name: test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cc: gcc
+            install: sudo apt-get update && sudo apt-get install -y just
+          - os: macos-latest
+            cc: clang
+            install: brew install just
+    name: ${{ matrix.os }} (${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install just
+        run: ${{ matrix.install }}
+      - name: Compiler version
+        run: $CC --version
+      - run: just test
+      - name: just test-asan
+        if: ${{ !cancelled() }}
+        run: just test-asan

@@ -37,6 +37,13 @@ typedef uint16_t word;
 typedef struct Bus {
     byte *ram;
     byte rom_locked;
+
+    // Interrupt lines into the CPU, nonzero while a device asserts them. Devices
+    // that share the IRQ line take one bit each, so that one letting go does not
+    // release it for the others.
+    byte nmi;
+    byte irq;
+
     Platform *platform;
 } Bus;
 
@@ -45,13 +52,25 @@ void bus_destroy(Bus *bus);
 void bus_load_data(Bus *bus, word addr, const byte *data, int size);
 void bus_tick(Bus *bus, int cycles);
 
-static inline byte bus_read(Bus *bus, word addr, int read_only)
+static inline byte bus_read(Bus *bus, word addr)
 {
-    (void)read_only;
-
     if (bus->platform && bus->platform->read_hook) {
         byte data;
         if (bus->platform->read_hook(bus, addr, &data)) {
+            return data;
+        }
+    }
+
+    return bus->ram[addr];
+}
+
+// What a read would return, without the side effects of doing one. For
+// anything that looks at the machine from outside: tracer, debugger, tests.
+static inline byte bus_peek(const Bus *bus, word addr)
+{
+    if (bus->platform && bus->platform->peek_hook) {
+        byte data;
+        if (bus->platform->peek_hook(bus, addr, &data)) {
             return data;
         }
     }

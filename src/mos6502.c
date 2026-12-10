@@ -92,25 +92,25 @@ void init_lookup_table()
     lookup[OP_DEY] = (struct Instruction){"DEY", op_dey, addr_imp, 2};
 
     // shift
-    lookup[OP_ASL_ACC] = (struct Instruction){"ASL", op_asl, addr_imp, 2};
+    lookup[OP_ASL_ACC] = (struct Instruction){"ASL", op_asl, addr_acc, 2};
     lookup[OP_ASL_ZP0] = (struct Instruction){"ASL", op_asl, addr_zp0, 5};
     lookup[OP_ASL_ZP0_X] = (struct Instruction){"ASL", op_asl, addr_zp0x, 6};
     lookup[OP_ASL_ABS] = (struct Instruction){"ASL", op_asl, addr_abs, 6};
     lookup[OP_ASL_ABS_X] = (struct Instruction){"ASL", op_asl, addr_absx, 7};
 
-    lookup[OP_LSR_ACC] = (struct Instruction){"LSR", op_lsr, addr_imp, 2};
+    lookup[OP_LSR_ACC] = (struct Instruction){"LSR", op_lsr, addr_acc, 2};
     lookup[OP_LSR_ZP0] = (struct Instruction){"LSR", op_lsr, addr_zp0, 5};
     lookup[OP_LSR_ZP0_X] = (struct Instruction){"LSR", op_lsr, addr_zp0x, 6};
     lookup[OP_LSR_ABS] = (struct Instruction){"LSR", op_lsr, addr_abs, 6};
     lookup[OP_LSR_ABS_X] = (struct Instruction){"LSR", op_lsr, addr_absx, 7};
 
-    lookup[OP_ROL_ACC] = (struct Instruction){"ROL", op_rol, addr_imp, 2};
+    lookup[OP_ROL_ACC] = (struct Instruction){"ROL", op_rol, addr_acc, 2};
     lookup[OP_ROL_ZP0] = (struct Instruction){"ROL", op_rol, addr_zp0, 5};
     lookup[OP_ROL_ZP0_X] = (struct Instruction){"ROL", op_rol, addr_zp0x, 6};
     lookup[OP_ROL_ABS] = (struct Instruction){"ROL", op_rol, addr_abs, 6};
     lookup[OP_ROL_ABS_X] = (struct Instruction){"ROL", op_rol, addr_absx, 7};
 
-    lookup[OP_ROR_ACC] = (struct Instruction){"ROR", op_ror, addr_imp, 2};
+    lookup[OP_ROR_ACC] = (struct Instruction){"ROR", op_ror, addr_acc, 2};
     lookup[OP_ROR_ZP0] = (struct Instruction){"ROR", op_ror, addr_zp0, 5};
     lookup[OP_ROR_ZP0_X] = (struct Instruction){"ROR", op_ror, addr_zp0x, 6};
     lookup[OP_ROR_ABS] = (struct Instruction){"ROR", op_ror, addr_abs, 6};
@@ -179,7 +179,7 @@ void init_lookup_table()
     lookup[OP_JMP_ABS] = (struct Instruction){"JMP", op_jmp, addr_abs, 3};
     lookup[OP_JMP_IND] = (struct Instruction){"JMP", op_jmp, addr_ind, 5};
 
-    lookup[OP_JSR] = (struct Instruction){"JSR", op_jsr, addr_abs, 6};
+    lookup[OP_JSR] = (struct Instruction){"JSR", op_jsr, addr_jsr, 6};
     lookup[OP_RTS] = (struct Instruction){"RTS", op_rts, addr_imp, 6};
 
     lookup[OP_BRK] = (struct Instruction){"BRK", op_brk, addr_imp, 7};
@@ -226,6 +226,10 @@ void cpu_reset(MOS6502 *cpu)
     cpu->fetched_data = 0x00;
     cpu->opcode = 0x00;
     cpu->cycles = 0;
+    cpu->nmi_line = cpu->bus->nmi != 0;
+    cpu->nmi_pending = 0;
+    cpu->irq_masked = 1;
+    cpu->in_sequence = 0;
     cpu->total_cycles = 7; // reset sequence cost (an interrupt sequence with writes turned off)
 }
 
@@ -234,8 +238,55 @@ void cpu_connect_bus(MOS6502 *cpu, Bus *bus)
     cpu->bus = bus;
 }
 
+Interrupt cpu_next_interrupt(const MOS6502 *cpu)
+{
+    if (cpu->in_sequence) {
+        return INTERRUPT_NONE;
+    }
+    if (cpu->nmi_pending || (cpu->bus->nmi && !cpu->nmi_line)) {
+        return INTERRUPT_NMI;
+    }
+    if (cpu->bus->irq && !cpu->irq_masked) {
+        return INTERRUPT_IRQ;
+    }
+    return INTERRUPT_NONE;
+}
+
+static void take_interrupt(MOS6502 *cpu, word vector)
+{
+    cpu_push_word(cpu, cpu->pc);
+    cpu_push(cpu, (cpu->status & ~FLAG_B) | FLAG_U); // B clear is how a handler tells it from BRK
+    CPU_SET_FLAG(cpu, FLAG_I);
+    cpu->pc = cpu_read_word(cpu, vector);
+
+    cpu->irq_masked = 1;
+    cpu->in_sequence = 1;
+    cpu->cycles = 7;
+    cpu->total_cycles += cpu->cycles;
+}
+
 int cpu_step(MOS6502 *cpu)
 {
+    Interrupt interrupt = cpu_next_interrupt(cpu);
+
+    // NMI triggers on the edge, so remember one that cannot be taken right now
+    if (cpu->bus->nmi && !cpu->nmi_line) {
+        cpu->nmi_pending = 1;
+    }
+    cpu->nmi_line = cpu->bus->nmi != 0;
+
+    if (interrupt == INTERRUPT_NMI) {
+        cpu->nmi_pending = 0;
+        take_interrupt(cpu, ADDR_NMI_VECTOR);
+        return cpu->cycles;
+    }
+    if (interrupt == INTERRUPT_IRQ) {
+        take_interrupt(cpu, ADDR_IRQ_VECTOR);
+        return cpu->cycles;
+    }
+
+    byte masked_before = CPU_GET_FLAG(cpu, FLAG_I);
+
     cpu->opcode = cpu_read(cpu, cpu->pc++);
 
     cpu->cycles = lookup[cpu->opcode].cycles;
@@ -245,6 +296,12 @@ int cpu_step(MOS6502 *cpu)
 
     cpu->cycles += (addr_cycles & op_cycles);
     cpu->total_cycles += cpu->cycles;
+
+    // CLI, SEI and PLP change I after the chip has checked for an IRQ, so the
+    // check that follows them still goes by the old value
+    int late = cpu->opcode == OP_CLI || cpu->opcode == OP_SEI || cpu->opcode == OP_PLP;
+    cpu->irq_masked = late ? masked_before : CPU_GET_FLAG(cpu, FLAG_I);
+    cpu->in_sequence = cpu->opcode == OP_BRK;
 
     return cpu->cycles;
 }

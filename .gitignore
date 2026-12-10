@@ -4,3 +4,4 @@ my_program
 .vscode/
 .DS_Store
 bin/
+tests/opcodes/full/
