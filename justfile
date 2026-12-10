@@ -6,8 +6,8 @@ CFLAGS := "-Wall -Wextra -Werror -std=c11 -Iinclude -Iplatforms"
 DEBUG_FLAGS := "-g -O0 -DDEBUG"
 RELEASE_FLAGS := "-O3"
 
-# Debugger (lldb if installed, else gdb)
-DEBUGGER := `command -v lldb >/dev/null 2>&1 && echo lldb || echo gdb`
+# Debugger (lldb if installed, else gdb), with the flag that passes arguments on
+DEBUGGER := `command -v lldb >/dev/null 2>&1 && echo "lldb --" || echo "gdb --args"`
 
 # Directories
 SRC_DIR := "src"
@@ -23,6 +23,9 @@ SOURCES := SRC_DIR + "/main.c " + CORE_SOURCES + " " + PLATFORM_DIR + "/platform
 
 # Output binary
 TARGET := BIN_DIR + "/mos6502"
+
+# Program that run, run-debug, gdb and valgrind load by default
+EXAMPLE := "examples/hello.bin"
 
 # Default recipe - shows available commands
 default:
@@ -42,15 +45,15 @@ debug: clean
     {{CC}} {{CFLAGS}} {{DEBUG_FLAGS}} {{SOURCES}} -o {{TARGET}}
     @echo "Debug build complete: {{TARGET}}"
 
-# Run the emulator (builds if necessary)
-run: build
+# Run a program: just run [file]
+run file=EXAMPLE: build
     @echo "Running emulator..."
-    @./{{TARGET}}
+    @./{{TARGET}} "{{file}}"
 
 # Run with debug build
-run-debug: debug
+run-debug file=EXAMPLE: debug
     @echo "Running debug build..."
-    @./{{TARGET}}
+    @./{{TARGET}} "{{file}}"
 
 # Run the test suite
 test:
@@ -62,6 +65,8 @@ test:
     @./{{BUILD_DIR}}/bus_peek
     {{CC}} {{CFLAGS}} {{RELEASE_FLAGS}} {{TEST_DIR}}/klaus.c {{CORE_SOURCES}} -o {{BUILD_DIR}}/klaus
     @./{{BUILD_DIR}}/klaus {{TEST_ROM_DIR}}/6502_functional_test.bin
+    {{CC}} {{CFLAGS}} {{RELEASE_FLAGS}} {{SOURCES}} -o {{BUILD_DIR}}/mos6502
+    @sh {{TEST_DIR}}/front_door.sh ./{{BUILD_DIR}}/mos6502 {{BUILD_DIR}}
     @echo "All tests passed"
 
 # Clean build artifacts
@@ -77,12 +82,12 @@ format:
     @echo "Code formatted"
 
 # Run with debugger (lldb or gdb, whichever is installed)
-gdb: debug
-    {{DEBUGGER}} {{TARGET}}
+gdb file=EXAMPLE: debug
+    {{DEBUGGER}} {{TARGET}} "{{file}}"
 
 # Check for memory leaks with valgrind (if installed)
-valgrind: debug
-    valgrind --leak-check=full --show-leak-kinds=all ./{{TARGET}}
+valgrind file=EXAMPLE: debug
+    valgrind --leak-check=full --show-leak-kinds=all ./{{TARGET}} "{{file}}"
 
 # Display compiler and project info
 info:

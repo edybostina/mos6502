@@ -1,0 +1,21 @@
+; hello.bin, assembled by hand: 64 bytes that load at $FFC0-$FFFF.
+; Prints a string through the output port, then stops through the exit port.
+
+FFC0  A2 00                    LDX #$00       ; X = 0
+                       loop:
+FFC2  BD D1 FF                 LDA text,X     ; load a character
+FFC5  F0 07                    BEQ done       ; 0 ends the string
+FFC7  8D 00 FF                 STA $FF00      ; output port
+FFCA  E8                       INX
+FFCB  4C C2 FF                 JMP loop
+                       done:
+FFCE  8D 01 FF                 STA $FF01      ; exit port, with A = 0
+                       text:
+FFD1  48 65 6C 6C 6F 20        "Hello "
+FFD7  57 6F 72 6C 64 21 0A 00  "World!", newline, 0
+
+; FFDF-FFF9 is zero padding
+
+FFFA  00 00                    NMI vector     ; unused
+FFFC  C0 FF                    reset vector   ; $FFC0
+FFFE  00 00                    IRQ vector     ; unused

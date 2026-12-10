@@ -1,0 +1,52 @@
+#!/bin/sh
+# Runs the real binary: file loading, platform choice, the output and exit ports.
+# usage: front_door.sh <mos6502 binary> <scratch dir>
+
+bin=$1
+tmp=$2/front_door
+failures=0
+checks=0
+
+mkdir -p "$tmp"
+
+# expect <name> <exit code> <text the output must contain> <arguments...>
+expect() {
+    name=$1 want_code=$2 want_text=$3
+    shift 3
+    checks=$((checks + 1))
+    "$bin" "$@" >"$tmp/out" 2>&1
+    code=$?
+    if [ "$code" -ne "$want_code" ] || ! grep -qF -- "$want_text" "$tmp/out"; then
+        echo "FAIL  $name: exit code $code (expected $want_code), output:"
+        cat "$tmp/out"
+        failures=$((failures + 1))
+    fi
+}
+
+# 15 bytes at $FFF1. The reset vector points at a BRK ($FFF9), whose handler
+# ($FFF1) prints '*' and exits with its code, 42: LDA #$2A, STA $FF00, STA $FF01
+printf '\251\052\215\000\377\215\001\377\000\000\000\371\377\361\377' >"$tmp/brk.bin"
+printf 'NES\032\001\001\000\000' >"$tmp/game.nes"
+printf 'abc' >"$tmp/short.bin"
+dd if=/dev/zero of="$tmp/long.bin" bs=65537 count=1 2>/dev/null
+
+expect "hello" 0 "Hello World!" examples/hello.bin
+expect "hello, platform given" 0 "Hello World!" --platform basic examples/hello.bin
+expect "BRK runs, exit code comes back" 42 "*" "$tmp/brk.bin"
+expect "iNES header picks the NES" 2 "NES platform" "$tmp/game.nes"
+expect "--platform beats the header" 2 "NES platform" --platform nes examples/hello.bin
+expect "unknown platform" 2 "unknown platform: c64" --platform c64 examples/hello.bin
+expect "file too short" 2 "got 3" "$tmp/short.bin"
+expect "file too long" 2 "got 65537" "$tmp/long.bin"
+expect "missing file" 2 "nope.bin" "$tmp/nope.bin"
+expect "a directory" 2 "$tmp" "$tmp"
+expect "no arguments" 2 "usage:"
+expect "--platform without a name" 2 "usage:" --platform
+expect "--help" 0 "usage:" --help
+
+if [ "$failures" -ne 0 ]; then
+    echo "FAIL  front door: $failures of $checks checks failed"
+    exit 1
+fi
+
+echo "PASS  front door: all $checks checks passed"

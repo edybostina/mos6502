@@ -49,8 +49,6 @@ Needs work:
     $F800 monitor), NES ($07FF RAM mirror) and the basic platform ($FF00
     output).
   - The CPU cannot take interrupts yet (Phase 1 item 7).
-  - main.c halts by peeking memory for a BRK opcode, so no program it runs
-    can use BRK (Phase 1 item 4).
 
 ================================================================================
 PHASE 0: MAKE THE CPU CORRECT  [COMPLETE]
@@ -126,20 +124,25 @@ step API and the trace log built here.
       Now: bus_peek() returns what a read would, through the platform's
         peek_hook, and takes a const Bus. Without a peek_hook it reads RAM and
         never falls back to read_hook. bus_read lost its ignored read_only
-        argument. main.c's BRK check and klaus peek. tests/bus_peek.c checks
-        it against a fake register that clears when read.
+        argument. klaus peeks. tests/bus_peek.c checks it against a fake
+        register that clears when read.
       Note: reading PPUSTATUS ($2002) clears vblank, and reading $4016 shifts
         the controller. A trace logger that reads those changes the program
         it is tracing.
 
-   4. A real front door
+   4. A real front door [DONE]
       Effort: S | Unlocks: running programs without recompiling, item 6
-      Scope: `mos6502 <file>` picks the platform from the file (an iNES
-        header means NES, anything else the basic platform) or from a
-        --platform flag. The hello-world program in main.c moves to tests/ or
-        examples/. The basic platform gets an explicit way to stop (a write
-        to an exit port, or a jump-to-self like Klaus's traps) instead of
-        main peeking for BRK.
+      Now: `mos6502 <file>` picks the platform from the file (an iNES header
+        means NES, anything else basic) or from --platform. The platform's
+        load hook puts the file in the machine, and main runs until the
+        platform sets `stopped`, then returns its exit_code. NES files are
+        recognised and refused until Phase 3. A basic program is a raw image
+        ending at $FFFF, vectors included; a write to $FF00 prints a byte, a
+        write to $FF01 stops with that exit code. The hello world is
+        examples/hello.bin (listing in hello.lst). tests/front_door.sh runs
+        the real binary.
+      Note: an exit port rather than jump-to-self, because a program that
+        waits for an interrupt (most NES games) jumps to itself too.
 
    5. CI and a sanitizer run
       Effort: S | Unlocks: trusting both machines, and gcc as well as clang
@@ -209,11 +212,12 @@ every item.
 
    2. One owner, reverse teardown
       Effort: S
-      Scope: main.c frees the platform (src/main.c:44) before bus_destroy
-        (src/main.c:48) calls platform->destroy through it. Harmless today
-        because basic_platform is static; a use-after-free the day the NES
-        platform heap-allocates its cartridge. Give the platform one owner
-        and destroy things in reverse order of creation.
+      Scope: the platform has two teardown paths: bus_destroy calls
+        platform->destroy, then main calls platform_basic_free. The order is
+        right since the front door landed, but nothing enforces it, and the
+        wrong one is a use-after-free the day the NES platform heap-allocates
+        its cartridge. Give the platform one owner and destroy things in
+        reverse order of creation.
 
    3. Tidy pass (one commit, no behaviour change)
       Effort: S
