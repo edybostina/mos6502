@@ -85,11 +85,11 @@ int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size)
     return 1;
 }
 
-void trace_line(const MOS6502 *cpu, FILE *out)
+void trace_text(const MOS6502 *cpu, char *line, size_t size)
 {
     Interrupt interrupt = cpu_next_interrupt(cpu);
     if (interrupt != INTERRUPT_NONE) {
-        fprintf(out, "[%s]\n", interrupt == INTERRUPT_NMI ? "NMI" : "IRQ");
+        snprintf(line, size, "[%s]", interrupt == INTERRUPT_NMI ? "NMI" : "IRQ");
         return;
     }
 
@@ -105,7 +105,14 @@ void trace_line(const MOS6502 *cpu, FILE *out)
     // nestest.log marks unofficial opcodes with a star
     int official = lookup[bus_peek(cpu->bus, cpu->pc)].operate != op_xxx;
 
-    fprintf(out, "%04X  %-9s%c%-32sA:%02X X:%02X Y:%02X P:%02X SP:%02X CYC:%llu\n", cpu->pc, bytes,
-            official ? ' ' : '*', text, cpu->a, cpu->x, cpu->y, cpu->status, cpu->sp,
-            (unsigned long long)cpu->total_cycles);
+    snprintf(line, size, "%04X  %-9s%c%-32sA:%02X X:%02X Y:%02X P:%02X SP:%02X CYC:%llu", cpu->pc,
+             bytes, official ? ' ' : '*', text, cpu->a, cpu->x, cpu->y, cpu->status, cpu->sp,
+             (unsigned long long)cpu->total_cycles);
+}
+
+void trace_line(const MOS6502 *cpu, FILE *out)
+{
+    char line[TRACE_SIZE];
+    trace_text(cpu, line, sizeof(line));
+    fprintf(out, "%s\n", line);
 }

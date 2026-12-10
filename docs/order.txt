@@ -154,7 +154,7 @@ step API and the trace log built here.
         as *XXX, one byte long, until Phase 3 item 5.
       Note: checked against the real nestest.log with a scratch harness and
         decimal mode patched out: all 5003 official-opcode lines match, CYC
-        included. Phase 3 item 4 makes that a permanent test.
+        included. Phase 3 item 4 made that a permanent test.
         Diffing your log against a known-good one finds the first wrong
         instruction in seconds. Stepping through it in lldb takes an evening.
 
@@ -281,16 +281,16 @@ line, cycles included.
       Note: `mos6502 game.nes` runs the game's code now, but a game that waits
         for vblank waits forever until Phase 4 item 1. --trace shows it.
 
-   4. nestest, automation mode
+   4. nestest, automation mode [DONE]
       Effort: M | Unlocks: a CPU you can trust under real NES software
-      Scope: load nestest.nes, set PC = $C000 instead of the reset vector,
-        run with --trace, and diff against nestest.log. The first line that
-        differs is the bug. nestest leaves its result codes at $02 and $03
-        (00 00 is a pass).
-      Done: the trace matches nestest.log through the official-opcode
-        section, CYC column included. Ignore the PPU column until Phase 4.
-      Note: nestest.nes, nestest.log and nestest.txt (which explains the
-        result codes) are on the NESdev wiki's "Emulator tests" page.
+      Now: tests/nestest.c runs nestest.nes on the NES platform from $C000 and
+        compares the trace with nestest.log, CYC included and without the PPU
+        column. All 5003 lines up to the first unofficial opcode match, and
+        the ROM leaves 0 at $02. On a difference it prints both lines and the
+        five before them. The ROM, the log and nestest.txt, which explains
+        the result codes, are in tests/roms.
+      Note: the last lines of the log store to $4004-$4015 and show "= FF" for
+        what was there; our peeks show open bus. Item 5 has to allow for it.
 
    5. Unofficial opcodes
       Effort: M | Unlocks: the rest of nestest, the few games that use them
