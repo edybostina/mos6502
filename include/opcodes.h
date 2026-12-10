@@ -194,4 +194,135 @@
 #define OP_CLD 0xD8
 #define OP_SED 0xF8
 
+// The rest are unofficial: not designed, but what the chip does when several of
+// its parts are told to work at once. The names are the ones nestest.log uses, or
+// else the most common ones.
+
+// unofficial: read, change and write back, then use the result
+#define OP_SLO_ZP0   0x07
+#define OP_SLO_ZP0_X 0x17
+#define OP_SLO_ABS   0x0F
+#define OP_SLO_ABS_X 0x1F
+#define OP_SLO_ABS_Y 0x1B
+#define OP_SLO_IND_X 0x03
+#define OP_SLO_IND_Y 0x13
+
+#define OP_RLA_ZP0   0x27
+#define OP_RLA_ZP0_X 0x37
+#define OP_RLA_ABS   0x2F
+#define OP_RLA_ABS_X 0x3F
+#define OP_RLA_ABS_Y 0x3B
+#define OP_RLA_IND_X 0x23
+#define OP_RLA_IND_Y 0x33
+
+#define OP_SRE_ZP0   0x47
+#define OP_SRE_ZP0_X 0x57
+#define OP_SRE_ABS   0x4F
+#define OP_SRE_ABS_X 0x5F
+#define OP_SRE_ABS_Y 0x5B
+#define OP_SRE_IND_X 0x43
+#define OP_SRE_IND_Y 0x53
+
+#define OP_RRA_ZP0   0x67
+#define OP_RRA_ZP0_X 0x77
+#define OP_RRA_ABS   0x6F
+#define OP_RRA_ABS_X 0x7F
+#define OP_RRA_ABS_Y 0x7B
+#define OP_RRA_IND_X 0x63
+#define OP_RRA_IND_Y 0x73
+
+#define OP_DCP_ZP0   0xC7
+#define OP_DCP_ZP0_X 0xD7
+#define OP_DCP_ABS   0xCF
+#define OP_DCP_ABS_X 0xDF
+#define OP_DCP_ABS_Y 0xDB
+#define OP_DCP_IND_X 0xC3
+#define OP_DCP_IND_Y 0xD3
+
+#define OP_ISB_ZP0   0xE7
+#define OP_ISB_ZP0_X 0xF7
+#define OP_ISB_ABS   0xEF
+#define OP_ISB_ABS_X 0xFF
+#define OP_ISB_ABS_Y 0xFB
+#define OP_ISB_IND_X 0xE3
+#define OP_ISB_IND_Y 0xF3
+
+// unofficial: two registers at once
+#define OP_SAX_ZP0   0x87
+#define OP_SAX_ZP0_Y 0x97
+#define OP_SAX_ABS   0x8F
+#define OP_SAX_IND_X 0x83
+
+#define OP_LAX_ZP0   0xA7
+#define OP_LAX_ZP0_Y 0xB7
+#define OP_LAX_ABS   0xAF
+#define OP_LAX_ABS_Y 0xBF
+#define OP_LAX_IND_X 0xA3
+#define OP_LAX_IND_Y 0xB3
+
+#define OP_LAS_ABS_Y 0xBB
+
+// unofficial: immediate
+#define OP_ANC_IMM  0x0B
+#define OP_ANC2_IMM 0x2B
+#define OP_ALR_IMM  0x4B
+#define OP_ARR_IMM  0x6B
+#define OP_SBX_IMM  0xCB
+
+#define OP_USBC_IMM 0xEB
+
+// unofficial: unstable
+#define OP_ANE_IMM   0x8B
+#define OP_LXA_IMM   0xAB
+#define OP_SHA_ABS_Y 0x9F
+#define OP_SHA_IND_Y 0x93
+
+#define OP_TAS_ABS_Y 0x9B
+#define OP_SHY_ABS_X 0x9C
+#define OP_SHX_ABS_Y 0x9E
+
+// unofficial: do nothing, some after a read
+#define OP_NOP_1A 0x1A
+#define OP_NOP_3A 0x3A
+#define OP_NOP_5A 0x5A
+#define OP_NOP_7A 0x7A
+#define OP_NOP_DA 0xDA
+#define OP_NOP_FA 0xFA
+
+#define OP_NOP_80 0x80
+#define OP_NOP_82 0x82
+#define OP_NOP_89 0x89
+#define OP_NOP_C2 0xC2
+#define OP_NOP_E2 0xE2
+#define OP_NOP_04 0x04
+#define OP_NOP_44 0x44
+#define OP_NOP_64 0x64
+#define OP_NOP_14 0x14
+#define OP_NOP_34 0x34
+#define OP_NOP_54 0x54
+#define OP_NOP_74 0x74
+#define OP_NOP_D4 0xD4
+#define OP_NOP_F4 0xF4
+#define OP_NOP_0C 0x0C
+#define OP_NOP_1C 0x1C
+#define OP_NOP_3C 0x3C
+#define OP_NOP_5C 0x5C
+#define OP_NOP_7C 0x7C
+#define OP_NOP_DC 0xDC
+#define OP_NOP_FC 0xFC
+
+// unofficial: stop the CPU until a reset
+#define OP_JAM_02 0x02
+#define OP_JAM_12 0x12
+#define OP_JAM_22 0x22
+#define OP_JAM_32 0x32
+#define OP_JAM_42 0x42
+#define OP_JAM_52 0x52
+#define OP_JAM_62 0x62
+#define OP_JAM_72 0x72
+#define OP_JAM_92 0x92
+#define OP_JAM_B2 0xB2
+#define OP_JAM_D2 0xD2
+#define OP_JAM_F2 0xF2
+
 #endif // OPCODES_H

@@ -2,9 +2,6 @@
 #include "instructions.h"
 #include "opcodes.h"
 
-// An unofficial opcode: does nothing, takes one byte and 2 cycles
-#define UNOFFICIAL {"XXX", op_xxx, addr_imp}
-
 const struct Instruction lookup[256] = {
     [OP_NOP] = {"NOP", op_nop, addr_imp},
 
@@ -199,112 +196,132 @@ const struct Instruction lookup[256] = {
     [OP_CLD] = {"CLD", op_cld, addr_imp},
     [OP_SED] = {"SED", op_sed, addr_imp},
 
-    // unofficial
-    [0x02] = UNOFFICIAL,
-    [0x03] = UNOFFICIAL,
-    [0x04] = UNOFFICIAL,
-    [0x07] = UNOFFICIAL,
-    [0x0B] = UNOFFICIAL,
-    [0x0C] = UNOFFICIAL,
-    [0x0F] = UNOFFICIAL,
-    [0x12] = UNOFFICIAL,
-    [0x13] = UNOFFICIAL,
-    [0x14] = UNOFFICIAL,
-    [0x17] = UNOFFICIAL,
-    [0x1A] = UNOFFICIAL,
-    [0x1B] = UNOFFICIAL,
-    [0x1C] = UNOFFICIAL,
-    [0x1F] = UNOFFICIAL,
-    [0x22] = UNOFFICIAL,
-    [0x23] = UNOFFICIAL,
-    [0x27] = UNOFFICIAL,
-    [0x2B] = UNOFFICIAL,
-    [0x2F] = UNOFFICIAL,
-    [0x32] = UNOFFICIAL,
-    [0x33] = UNOFFICIAL,
-    [0x34] = UNOFFICIAL,
-    [0x37] = UNOFFICIAL,
-    [0x3A] = UNOFFICIAL,
-    [0x3B] = UNOFFICIAL,
-    [0x3C] = UNOFFICIAL,
-    [0x3F] = UNOFFICIAL,
-    [0x42] = UNOFFICIAL,
-    [0x43] = UNOFFICIAL,
-    [0x44] = UNOFFICIAL,
-    [0x47] = UNOFFICIAL,
-    [0x4B] = UNOFFICIAL,
-    [0x4F] = UNOFFICIAL,
-    [0x52] = UNOFFICIAL,
-    [0x53] = UNOFFICIAL,
-    [0x54] = UNOFFICIAL,
-    [0x57] = UNOFFICIAL,
-    [0x5A] = UNOFFICIAL,
-    [0x5B] = UNOFFICIAL,
-    [0x5C] = UNOFFICIAL,
-    [0x5F] = UNOFFICIAL,
-    [0x62] = UNOFFICIAL,
-    [0x63] = UNOFFICIAL,
-    [0x64] = UNOFFICIAL,
-    [0x67] = UNOFFICIAL,
-    [0x6B] = UNOFFICIAL,
-    [0x6F] = UNOFFICIAL,
-    [0x72] = UNOFFICIAL,
-    [0x73] = UNOFFICIAL,
-    [0x74] = UNOFFICIAL,
-    [0x77] = UNOFFICIAL,
-    [0x7A] = UNOFFICIAL,
-    [0x7B] = UNOFFICIAL,
-    [0x7C] = UNOFFICIAL,
-    [0x7F] = UNOFFICIAL,
-    [0x80] = UNOFFICIAL,
-    [0x82] = UNOFFICIAL,
-    [0x83] = UNOFFICIAL,
-    [0x87] = UNOFFICIAL,
-    [0x89] = UNOFFICIAL,
-    [0x8B] = UNOFFICIAL,
-    [0x8F] = UNOFFICIAL,
-    [0x92] = UNOFFICIAL,
-    [0x93] = UNOFFICIAL,
-    [0x97] = UNOFFICIAL,
-    [0x9B] = UNOFFICIAL,
-    [0x9C] = UNOFFICIAL,
-    [0x9E] = UNOFFICIAL,
-    [0x9F] = UNOFFICIAL,
-    [0xA3] = UNOFFICIAL,
-    [0xA7] = UNOFFICIAL,
-    [0xAB] = UNOFFICIAL,
-    [0xAF] = UNOFFICIAL,
-    [0xB2] = UNOFFICIAL,
-    [0xB3] = UNOFFICIAL,
-    [0xB7] = UNOFFICIAL,
-    [0xBB] = UNOFFICIAL,
-    [0xBF] = UNOFFICIAL,
-    [0xC2] = UNOFFICIAL,
-    [0xC3] = UNOFFICIAL,
-    [0xC7] = UNOFFICIAL,
-    [0xCB] = UNOFFICIAL,
-    [0xCF] = UNOFFICIAL,
-    [0xD2] = UNOFFICIAL,
-    [0xD3] = UNOFFICIAL,
-    [0xD4] = UNOFFICIAL,
-    [0xD7] = UNOFFICIAL,
-    [0xDA] = UNOFFICIAL,
-    [0xDB] = UNOFFICIAL,
-    [0xDC] = UNOFFICIAL,
-    [0xDF] = UNOFFICIAL,
-    [0xE2] = UNOFFICIAL,
-    [0xE3] = UNOFFICIAL,
-    [0xE7] = UNOFFICIAL,
-    [0xEB] = UNOFFICIAL,
-    [0xEF] = UNOFFICIAL,
-    [0xF2] = UNOFFICIAL,
-    [0xF3] = UNOFFICIAL,
-    [0xF4] = UNOFFICIAL,
-    [0xF7] = UNOFFICIAL,
-    [0xFA] = UNOFFICIAL,
-    [0xFB] = UNOFFICIAL,
-    [0xFC] = UNOFFICIAL,
-    [0xFF] = UNOFFICIAL,
+    // unofficial: read, change and write back, then use the result
+    [OP_SLO_ZP0] = {"*SLO", op_slo, addr_zp0},
+    [OP_SLO_ZP0_X] = {"*SLO", op_slo, addr_zp0x},
+    [OP_SLO_ABS] = {"*SLO", op_slo, addr_abs},
+    [OP_SLO_ABS_X] = {"*SLO", op_slo, addr_absxw},
+    [OP_SLO_ABS_Y] = {"*SLO", op_slo, addr_absyw},
+    [OP_SLO_IND_X] = {"*SLO", op_slo, addr_indx},
+    [OP_SLO_IND_Y] = {"*SLO", op_slo, addr_indyw},
+
+    [OP_RLA_ZP0] = {"*RLA", op_rla, addr_zp0},
+    [OP_RLA_ZP0_X] = {"*RLA", op_rla, addr_zp0x},
+    [OP_RLA_ABS] = {"*RLA", op_rla, addr_abs},
+    [OP_RLA_ABS_X] = {"*RLA", op_rla, addr_absxw},
+    [OP_RLA_ABS_Y] = {"*RLA", op_rla, addr_absyw},
+    [OP_RLA_IND_X] = {"*RLA", op_rla, addr_indx},
+    [OP_RLA_IND_Y] = {"*RLA", op_rla, addr_indyw},
+
+    [OP_SRE_ZP0] = {"*SRE", op_sre, addr_zp0},
+    [OP_SRE_ZP0_X] = {"*SRE", op_sre, addr_zp0x},
+    [OP_SRE_ABS] = {"*SRE", op_sre, addr_abs},
+    [OP_SRE_ABS_X] = {"*SRE", op_sre, addr_absxw},
+    [OP_SRE_ABS_Y] = {"*SRE", op_sre, addr_absyw},
+    [OP_SRE_IND_X] = {"*SRE", op_sre, addr_indx},
+    [OP_SRE_IND_Y] = {"*SRE", op_sre, addr_indyw},
+
+    [OP_RRA_ZP0] = {"*RRA", op_rra, addr_zp0},
+    [OP_RRA_ZP0_X] = {"*RRA", op_rra, addr_zp0x},
+    [OP_RRA_ABS] = {"*RRA", op_rra, addr_abs},
+    [OP_RRA_ABS_X] = {"*RRA", op_rra, addr_absxw},
+    [OP_RRA_ABS_Y] = {"*RRA", op_rra, addr_absyw},
+    [OP_RRA_IND_X] = {"*RRA", op_rra, addr_indx},
+    [OP_RRA_IND_Y] = {"*RRA", op_rra, addr_indyw},
+
+    [OP_DCP_ZP0] = {"*DCP", op_dcp, addr_zp0},
+    [OP_DCP_ZP0_X] = {"*DCP", op_dcp, addr_zp0x},
+    [OP_DCP_ABS] = {"*DCP", op_dcp, addr_abs},
+    [OP_DCP_ABS_X] = {"*DCP", op_dcp, addr_absxw},
+    [OP_DCP_ABS_Y] = {"*DCP", op_dcp, addr_absyw},
+    [OP_DCP_IND_X] = {"*DCP", op_dcp, addr_indx},
+    [OP_DCP_IND_Y] = {"*DCP", op_dcp, addr_indyw},
+
+    [OP_ISB_ZP0] = {"*ISB", op_isb, addr_zp0},
+    [OP_ISB_ZP0_X] = {"*ISB", op_isb, addr_zp0x},
+    [OP_ISB_ABS] = {"*ISB", op_isb, addr_abs},
+    [OP_ISB_ABS_X] = {"*ISB", op_isb, addr_absxw},
+    [OP_ISB_ABS_Y] = {"*ISB", op_isb, addr_absyw},
+    [OP_ISB_IND_X] = {"*ISB", op_isb, addr_indx},
+    [OP_ISB_IND_Y] = {"*ISB", op_isb, addr_indyw},
+
+    // unofficial: two registers at once
+    [OP_SAX_ZP0] = {"*SAX", op_sax, addr_zp0},
+    [OP_SAX_ZP0_Y] = {"*SAX", op_sax, addr_zp0y},
+    [OP_SAX_ABS] = {"*SAX", op_sax, addr_abs},
+    [OP_SAX_IND_X] = {"*SAX", op_sax, addr_indx},
+
+    [OP_LAX_ZP0] = {"*LAX", op_lax, addr_zp0},
+    [OP_LAX_ZP0_Y] = {"*LAX", op_lax, addr_zp0y},
+    [OP_LAX_ABS] = {"*LAX", op_lax, addr_abs},
+    [OP_LAX_ABS_Y] = {"*LAX", op_lax, addr_absy},
+    [OP_LAX_IND_X] = {"*LAX", op_lax, addr_indx},
+    [OP_LAX_IND_Y] = {"*LAX", op_lax, addr_indy},
+
+    [OP_LAS_ABS_Y] = {"*LAS", op_las, addr_absy},
+
+    // unofficial: immediate
+    [OP_ANC_IMM] = {"*ANC", op_anc, addr_imm},
+    [OP_ANC2_IMM] = {"*ANC", op_anc, addr_imm},
+    [OP_ALR_IMM] = {"*ALR", op_alr, addr_imm},
+    [OP_ARR_IMM] = {"*ARR", op_arr, addr_imm},
+    [OP_SBX_IMM] = {"*SBX", op_sbx, addr_imm},
+
+    [OP_USBC_IMM] = {"*SBC", op_sbc, addr_imm},
+
+    // unofficial: unstable
+    [OP_ANE_IMM] = {"*ANE", op_ane, addr_imm},
+    [OP_LXA_IMM] = {"*LXA", op_lxa, addr_imm},
+    [OP_SHA_ABS_Y] = {"*SHA", op_sha, addr_absyw},
+    [OP_SHA_IND_Y] = {"*SHA", op_sha, addr_indyw},
+
+    [OP_TAS_ABS_Y] = {"*TAS", op_tas, addr_absyw},
+    [OP_SHY_ABS_X] = {"*SHY", op_shy, addr_absxw},
+    [OP_SHX_ABS_Y] = {"*SHX", op_shx, addr_absyw},
+
+    // unofficial: do nothing, some after a read
+    [OP_NOP_1A] = {"*NOP", op_nop, addr_imp},
+    [OP_NOP_3A] = {"*NOP", op_nop, addr_imp},
+    [OP_NOP_5A] = {"*NOP", op_nop, addr_imp},
+    [OP_NOP_7A] = {"*NOP", op_nop, addr_imp},
+    [OP_NOP_DA] = {"*NOP", op_nop, addr_imp},
+    [OP_NOP_FA] = {"*NOP", op_nop, addr_imp},
+
+    [OP_NOP_80] = {"*NOP", op_nop_read, addr_imm},
+    [OP_NOP_82] = {"*NOP", op_nop_read, addr_imm},
+    [OP_NOP_89] = {"*NOP", op_nop_read, addr_imm},
+    [OP_NOP_C2] = {"*NOP", op_nop_read, addr_imm},
+    [OP_NOP_E2] = {"*NOP", op_nop_read, addr_imm},
+    [OP_NOP_04] = {"*NOP", op_nop_read, addr_zp0},
+    [OP_NOP_44] = {"*NOP", op_nop_read, addr_zp0},
+    [OP_NOP_64] = {"*NOP", op_nop_read, addr_zp0},
+    [OP_NOP_14] = {"*NOP", op_nop_read, addr_zp0x},
+    [OP_NOP_34] = {"*NOP", op_nop_read, addr_zp0x},
+    [OP_NOP_54] = {"*NOP", op_nop_read, addr_zp0x},
+    [OP_NOP_74] = {"*NOP", op_nop_read, addr_zp0x},
+    [OP_NOP_D4] = {"*NOP", op_nop_read, addr_zp0x},
+    [OP_NOP_F4] = {"*NOP", op_nop_read, addr_zp0x},
+    [OP_NOP_0C] = {"*NOP", op_nop_read, addr_abs},
+    [OP_NOP_1C] = {"*NOP", op_nop_read, addr_absx},
+    [OP_NOP_3C] = {"*NOP", op_nop_read, addr_absx},
+    [OP_NOP_5C] = {"*NOP", op_nop_read, addr_absx},
+    [OP_NOP_7C] = {"*NOP", op_nop_read, addr_absx},
+    [OP_NOP_DC] = {"*NOP", op_nop_read, addr_absx},
+    [OP_NOP_FC] = {"*NOP", op_nop_read, addr_absx},
+
+    // unofficial: stop the CPU until a reset
+    [OP_JAM_02] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_12] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_22] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_32] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_42] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_52] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_62] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_72] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_92] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_B2] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_D2] = {"*JAM", op_jam, addr_imp},
+    [OP_JAM_F2] = {"*JAM", op_jam, addr_imp},
 };
 
 // The chip goes through the motions of an interrupt, with its writes turned into
@@ -324,6 +341,7 @@ void cpu_reset(MOS6502 *cpu)
     cpu->opcode = 0x00;
     cpu->cycles = 0;
     cpu->total_cycles = 0;
+    cpu->jammed = 0;
 
     cpu->nmi_line = cpu->bus->nmi != 0;
     cpu->nmi_pending = 0;
@@ -374,6 +392,11 @@ void cpu_enter_handler(MOS6502 *cpu, byte b_flag)
 int cpu_step(MOS6502 *cpu)
 {
     cpu->cycles = 0;
+
+    if (cpu->jammed) {
+        cpu_read(cpu, 0xFFFF);
+        return cpu->cycles;
+    }
 
     if (cpu->interrupt_polled) {
         cpu_read(cpu, cpu->pc);

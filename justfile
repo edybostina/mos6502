@@ -68,7 +68,7 @@ test: (_test RELEASE_FLAGS BUILD_DIR)
 # Run the test suite under ASan and UBSan
 test-asan: (_test ASAN_FLAGS ASAN_DIR)
 
-# Run every per-opcode case, 1.5 million of them (downloads 130MB the first time)
+# Run every per-opcode case, 2.56 million of them (downloads 220MB the first time)
 test-opcodes:
     python3 {{TEST_DIR}}/opcodes/fetch.py
     @mkdir -p {{BUILD_DIR}}

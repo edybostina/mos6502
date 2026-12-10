@@ -18,7 +18,7 @@ int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size)
 {
     const Bus *bus = cpu->bus;
     const struct Instruction *ins = &lookup[bus_peek(bus, addr)];
-    const char *name = ins->name;
+    const char *name = ins->name + (ins->name[0] == '*');
 
     byte lo = bus_peek(bus, (word)(addr + 1));
     word abs = peek_word(cpu, (word)(addr + 1));
@@ -103,8 +103,7 @@ void trace_text(const MOS6502 *cpu, char *line, size_t size)
                  bus_peek(cpu->bus, (word)(cpu->pc + i)));
     }
 
-    // nestest.log marks unofficial opcodes with a star
-    int official = lookup[bus_peek(cpu->bus, cpu->pc)].operate != op_xxx;
+    int official = lookup[bus_peek(cpu->bus, cpu->pc)].name[0] != '*';
 
     snprintf(line, size, "%04X  %-9s%c%-32sA:%02X X:%02X Y:%02X P:%02X SP:%02X CYC:%llu", cpu->pc,
              bytes, official ? ' ' : '*', text, cpu->a, cpu->x, cpu->y, cpu->status, cpu->sp,

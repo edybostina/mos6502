@@ -29,6 +29,8 @@ printf '\251\052\215\000\377\215\001\377\000\000\000\371\377\361\377' >"$tmp/brk
 # 19 bytes at $FFED. Waits for the 60 Hz counter at $FF02 to change, then exits
 # with code 7: LDA $FF02, CMP $FF02, BEQ back to the CMP, LDA #7, STA $FF01
 printf '\255\002\377\315\002\377\360\373\251\007\215\001\377\000\000\355\377\000\000' >"$tmp/frame.bin"
+# 7 bytes at $FFF9: a JAM and the vectors
+printf '\002\000\000\371\377\000\000' >"$tmp/jam.bin"
 printf 'NES\032\001\001\000\000' >"$tmp/game.nes"
 {
     printf 'NES\032\001\001\101\000\000\000\000\000\000\000\000\000'
@@ -47,6 +49,7 @@ if [ "$code" -ne 7 ]; then
     echo "FAIL  the frame counter counts: exit code $code (expected 7)"
     failures=$((failures + 1))
 fi
+expect "a jammed CPU" 3 "the CPU jammed: opcode \$02 at \$FFF9" "$tmp/jam.bin"
 expect "iNES header picks the NES" 2 "NES: the iNES header is cut short" "$tmp/game.nes"
 expect "a mapper that is not there yet" 2 "NES: mapper 4: this mapper is not supported" "$tmp/mmc3.nes"
 expect "--platform beats the header" 2 "NES: not an iNES file" --platform nes examples/hello.bin

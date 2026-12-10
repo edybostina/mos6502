@@ -31,18 +31,17 @@ WHERE THE TREE STANDS  (branch `phase-3`, December 2026)
 ================================================================================
 
 Worth keeping:
-  - Table-driven decode: {name, operate, mode, cycles} per opcode. It is the
+  - Table-driven decode: {name, operate, mode} per opcode. It is the
     olc6502 layout from javidx9's NES series, a proven shape, and that
-    series' PPU episodes line up with Phase 4. All 151 official opcodes are
-    in the table, their base cycle counts match the reference, and
-    page-cross penalties flow through the (addr & op) return values as they
-    should.
+    series' PPU episodes line up with Phase 4. All 256 opcodes are in
+    the table, and the core makes every bus access the chip makes, one per
+    cycle.
   - The CPU knows only the Bus interface, and the platform behind it owns the
     whole machine.
   - -Wall -Wextra -Werror, clang-format and a justfile. Keep all three.
 
 Needs work:
-  - Unofficial opcodes do nothing and are one byte long (Phase 3 item 5).
+  - The NES has no picture, sound or controllers (Phases 4 and 6).
 
 ================================================================================
 PHASE 0: MAKE THE CPU CORRECT  [COMPLETE]
@@ -150,8 +149,8 @@ step API and the trace log built here.
           C000  4C F5 C5  JMP $C5F5                       A:00 X:00 Y:00 ...
         src/trace.c has trace_line() and disassemble(), which the debugger
         can reuse. Both only peek. ASL/LSR/ROL/ROR A have their own addr_acc.
-        tests/trace.c covers every addressing mode. Unofficial opcodes print
-        as *XXX, one byte long, until Phase 3 item 5.
+        tests/trace.c covers every addressing mode. Unofficial opcodes
+        are marked with a *.
       Note: checked against the real nestest.log with a scratch harness and
         decimal mode patched out: all 5003 official-opcode lines match, CYC
         included. Phase 3 item 4 made that a permanent test.
@@ -177,8 +176,8 @@ step API and the trace log built here.
         committed sample of 20 per opcode; `just test-opcodes` downloads and
         runs all 10,000 per opcode, and all 1.51M pass. fetch.py converts the
         JSON to one line of text per case (tests/opcodes/README.txt) and takes
-        its opcode list from opcodes.h, so unofficial ones join by being added
-        there (Phase 3 item 5).
+        its opcode list from opcodes.h; the unofficial ones joined in Phase 3
+        item 5.
       Note: the full run found a JSR bug nothing else had: the chip pushes the
         return address before it reads the target's high byte, so a JSR
         running on the stack can overwrite its own operand. The bus accesses
@@ -287,19 +286,20 @@ line, cycles included.
         the ROM leaves 0 at $02. On a difference it prints both lines and the
         five before them. The ROM, the log and nestest.txt, which explains
         the result codes, are in tests/roms.
-      Note: the last lines of the log store to $4004-$4015 and show "= FF" for
-        what was there; our peeks show open bus. Item 5 has to allow for it.
+      Note: since item 5 it runs to the end of the log.
 
-   5. Unofficial opcodes
+   5. Unofficial opcodes [DONE]
       Effort: M | Unlocks: the rest of nestest, the few games that use them
-      Scope: fill all 256 table entries. The stable ones are LAX, SAX, DCP,
-        ISC, SLO, RLA, SRE and RRA; the 1-, 2- and 3-byte NOPs (which still
-        read their operand and pay page-cross cycles); and SBC #imm at $EB.
-        JAM/KIL ($02 and friends) can halt the CPU with a message.
-      Done: all of nestest.log matches.
-      Note: today op_xxx is implied mode and 2 cycles, so one unofficial
-        opcode with an operand knocks PC out of step with the program. Even
-        before implementing them, give each the right length and cycles.
+      Now: all 256 opcodes are in the table, the unstable ones included. The
+        per-opcode suite covers them too: 2.56M cases pass, every bus access
+        compared. All 8991 lines of nestest.log match, and the ROM leaves 0
+        at $02 and $03. The trace marks unofficial opcodes with a *, as the
+        log does. A JAM stops the CPU until a reset; main says where and
+        exits with 3.
+      Note: ANE ($8B) and LXA ($AB) mix in bits of A that depend on the chip
+        and its temperature. We use $EE, as the suite's chip did. The last
+        lines of nestest.log show "= FF" for the APU's write-only registers;
+        the test ignores that one value.
 
    6. Headless test-ROM runner
       Effort: S | Unlocks: blargg's test ROMs in `just test`

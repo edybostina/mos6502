@@ -177,7 +177,7 @@ static void test_trace_line(void)
 
     cpu_step(&cpu);
     trace_to_text(&cpu, line, sizeof(line));
-    check_text(line, "C5F7  02       *XXX                             "
+    check_text(line, "C5F7  02       *JAM                             "
                      "A:00 X:00 Y:00 P:26 SP:FD CYC:12\n");
 }
 

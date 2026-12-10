@@ -294,10 +294,9 @@ void op_beq(MOS6502 *cpu)
 
 // NMOS decimal mode: Z comes from the binary sum, N and V from the result
 // before the high nibble is corrected, C from the corrected result
-static byte adc_decimal(MOS6502 *cpu, word binary)
+static byte adc_decimal(MOS6502 *cpu, byte m, word binary)
 {
     byte a = cpu->a;
-    byte m = cpu->fetched_data;
 
     word lo = (a & 0x0F) + (m & 0x0F) + CPU_GET_FLAG(cpu, FLAG_C);
     if (lo > 0x09) {
@@ -336,32 +335,26 @@ static byte sbc_decimal(byte a, byte m, byte carry)
     return ((hi & 0x0F) << 4) | (lo & 0x0F);
 }
 
-void op_adc(MOS6502 *cpu)
+static void add(MOS6502 *cpu, byte m)
 {
-    fetch(cpu);
-
-    word temp = (word)cpu->a + (word)cpu->fetched_data + (word)CPU_GET_FLAG(cpu, FLAG_C);
+    word temp = (word)cpu->a + (word)m + (word)CPU_GET_FLAG(cpu, FLAG_C);
 
     if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
-        cpu->a = adc_decimal(cpu, temp);
+        cpu->a = adc_decimal(cpu, m, temp);
         return;
     }
 
     CPU_SET_FLAG_IF(cpu, FLAG_C, temp > 0xFF);
-
-    CPU_SET_FLAG_IF(cpu, FLAG_V,
-                    (~((word)cpu->a ^ (word)cpu->fetched_data) & ((word)cpu->a ^ temp)) & 0x0080);
+    CPU_SET_FLAG_IF(cpu, FLAG_V, (~((word)cpu->a ^ (word)m) & ((word)cpu->a ^ temp)) & 0x0080);
 
     cpu->a = temp & 0xFF;
     cpu_set_zn_flags(cpu, cpu->a);
 }
 
-void op_sbc(MOS6502 *cpu)
+static void subtract(MOS6502 *cpu, byte m)
 {
-    fetch(cpu);
-
     byte carry = CPU_GET_FLAG(cpu, FLAG_C);
-    word val = (word)cpu->fetched_data ^ 0xFF;
+    word val = (word)m ^ 0xFF;
     word temp = (word)cpu->a + val + (word)carry;
 
     CPU_SET_FLAG_IF(cpu, FLAG_C, temp > 0xFF);
@@ -369,10 +362,20 @@ void op_sbc(MOS6502 *cpu)
     cpu_set_zn_flags(cpu, temp & 0xFF);
 
     if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
-        cpu->a = sbc_decimal(cpu->a, cpu->fetched_data, carry);
+        cpu->a = sbc_decimal(cpu->a, m, carry);
     } else {
         cpu->a = temp & 0xFF;
     }
+}
+
+void op_adc(MOS6502 *cpu)
+{
+    add(cpu, fetch(cpu));
+}
+
+void op_sbc(MOS6502 *cpu)
+{
+    subtract(cpu, fetch(cpu));
 }
 
 void op_clc(MOS6502 *cpu)
@@ -431,78 +434,79 @@ void op_eor(MOS6502 *cpu)
     cpu_set_zn_flags(cpu, cpu->a);
 }
 
+// The shifts return the result and leave the bit that fell out in C
+
+static byte shift_left(MOS6502 *cpu, byte value)
+{
+    CPU_SET_FLAG_IF(cpu, FLAG_C, value & 0x80);
+    return value << 1;
+}
+
+static byte shift_right(MOS6502 *cpu, byte value)
+{
+    CPU_SET_FLAG_IF(cpu, FLAG_C, value & 0x01);
+    return value >> 1;
+}
+
+static byte rotate_left(MOS6502 *cpu, byte value)
+{
+    byte carry = CPU_GET_FLAG(cpu, FLAG_C) ? 0x01 : 0;
+    return shift_left(cpu, value) | carry;
+}
+
+static byte rotate_right(MOS6502 *cpu, byte value)
+{
+    byte carry = CPU_GET_FLAG(cpu, FLAG_C) ? 0x80 : 0;
+    return shift_right(cpu, value) | carry;
+}
+
 void op_asl(MOS6502 *cpu)
 {
-    fetch(cpu);
-    word temp = (word)cpu->fetched_data << 1;
-
-    CPU_SET_FLAG_IF(cpu, FLAG_C, temp & 0x100);
-
-    temp &= 0xFF;
-    write_back(cpu, temp);
-
-    cpu_set_zn_flags(cpu, temp);
+    byte result = shift_left(cpu, fetch(cpu));
+    write_back(cpu, result);
+    cpu_set_zn_flags(cpu, result);
 }
 
 void op_lsr(MOS6502 *cpu)
 {
-    fetch(cpu);
-
-    CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->fetched_data & 0x01);
-    word temp = cpu->fetched_data >> 1;
-
-    write_back(cpu, temp);
-
-    cpu_set_zn_flags(cpu, temp);
+    byte result = shift_right(cpu, fetch(cpu));
+    write_back(cpu, result);
+    cpu_set_zn_flags(cpu, result);
 }
 
 void op_rol(MOS6502 *cpu)
 {
-    fetch(cpu);
-    word temp = (word)(cpu->fetched_data << 1) | (CPU_GET_FLAG(cpu, FLAG_C) ? 1 : 0);
-
-    CPU_SET_FLAG_IF(cpu, FLAG_C, temp & 0x100);
-
-    temp &= 0xFF;
-    write_back(cpu, temp);
-
-    cpu_set_zn_flags(cpu, temp);
+    byte result = rotate_left(cpu, fetch(cpu));
+    write_back(cpu, result);
+    cpu_set_zn_flags(cpu, result);
 }
 
 void op_ror(MOS6502 *cpu)
 {
-    fetch(cpu);
-    word temp = (word)(cpu->fetched_data >> 1) | (CPU_GET_FLAG(cpu, FLAG_C) ? 0x80 : 0);
+    byte result = rotate_right(cpu, fetch(cpu));
+    write_back(cpu, result);
+    cpu_set_zn_flags(cpu, result);
+}
 
-    CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->fetched_data & 0x01);
-
-    write_back(cpu, temp);
-
-    cpu_set_zn_flags(cpu, temp);
+static void compare(MOS6502 *cpu, byte reg, byte m)
+{
+    CPU_SET_FLAG_IF(cpu, FLAG_C, reg >= m);
+    cpu_set_zn_flags(cpu, reg - m);
 }
 
 void op_cmp(MOS6502 *cpu)
 {
-    fetch(cpu);
-    word temp = (word)cpu->a - (word)cpu->fetched_data;
-    CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->a >= cpu->fetched_data);
-    cpu_set_zn_flags(cpu, temp & 0xFF);
+    compare(cpu, cpu->a, fetch(cpu));
 }
 
 void op_cpx(MOS6502 *cpu)
 {
-    fetch(cpu);
-    word temp = (word)cpu->x - (word)cpu->fetched_data;
-    CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->x >= cpu->fetched_data);
-    cpu_set_zn_flags(cpu, temp & 0xFF);
+    compare(cpu, cpu->x, fetch(cpu));
 }
 
 void op_cpy(MOS6502 *cpu)
 {
-    fetch(cpu);
-    word temp = (word)cpu->y - (word)cpu->fetched_data;
-    CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->y >= cpu->fetched_data);
-    cpu_set_zn_flags(cpu, temp & 0xFF);
+    compare(cpu, cpu->y, fetch(cpu));
 }
 
 void op_inc(MOS6502 *cpu)
@@ -624,7 +628,184 @@ void op_brk(MOS6502 *cpu)
     cpu_enter_handler(cpu, FLAG_B);
 }
 
-void op_xxx(MOS6502 *cpu)
+// ----------------------------------------------------------------
+// Unofficial opcodes
+// ----------------------------------------------------------------
+
+void op_slo(MOS6502 *cpu) // ASL, then ORA
 {
-    (void)cpu;
+    byte result = shift_left(cpu, fetch(cpu));
+    write_back(cpu, result);
+    cpu->a |= result;
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+void op_rla(MOS6502 *cpu) // ROL, then AND
+{
+    byte result = rotate_left(cpu, fetch(cpu));
+    write_back(cpu, result);
+    cpu->a &= result;
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+void op_sre(MOS6502 *cpu) // LSR, then EOR
+{
+    byte result = shift_right(cpu, fetch(cpu));
+    write_back(cpu, result);
+    cpu->a ^= result;
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+void op_rra(MOS6502 *cpu) // ROR, then ADC
+{
+    byte result = rotate_right(cpu, fetch(cpu));
+    write_back(cpu, result);
+    add(cpu, result);
+}
+
+void op_dcp(MOS6502 *cpu) // DEC, then CMP
+{
+    byte result = fetch(cpu) - 1;
+    write_back(cpu, result);
+    compare(cpu, cpu->a, result);
+}
+
+void op_isb(MOS6502 *cpu) // INC, then SBC
+{
+    byte result = fetch(cpu) + 1;
+    write_back(cpu, result);
+    subtract(cpu, result);
+}
+
+void op_sax(MOS6502 *cpu)
+{
+    cpu_write(cpu, cpu->address, cpu->a & cpu->x);
+}
+
+void op_lax(MOS6502 *cpu)
+{
+    cpu->a = cpu->x = fetch(cpu);
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+void op_las(MOS6502 *cpu)
+{
+    cpu->a = cpu->x = cpu->sp = fetch(cpu) & cpu->sp;
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+void op_anc(MOS6502 *cpu) // AND, with N copied to C
+{
+    cpu->a &= fetch(cpu);
+    cpu_set_zn_flags(cpu, cpu->a);
+    CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->a & 0x80);
+}
+
+void op_alr(MOS6502 *cpu) // AND, then LSR A
+{
+    cpu->a = shift_right(cpu, cpu->a & fetch(cpu));
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+// AND, then ROR A, but the adder is at work as well: it sets C and V, and in
+// decimal mode it corrects the result
+void op_arr(MOS6502 *cpu)
+{
+    byte anded = cpu->a & fetch(cpu);
+    byte result = (anded >> 1) | (CPU_GET_FLAG(cpu, FLAG_C) ? 0x80 : 0);
+
+    cpu_set_zn_flags(cpu, result);
+    CPU_SET_FLAG_IF(cpu, FLAG_V, (anded ^ result) & 0x40);
+
+    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
+        if ((anded & 0x0F) + (anded & 0x01) > 0x05) {
+            result = (result & 0xF0) | ((result + 0x06) & 0x0F);
+        }
+        int carry = (anded & 0xF0) + (anded & 0x10) > 0x50;
+        if (carry) {
+            result += 0x60;
+        }
+        CPU_SET_FLAG_IF(cpu, FLAG_C, carry);
+    } else {
+        CPU_SET_FLAG_IF(cpu, FLAG_C, result & 0x40);
+        CPU_SET_FLAG_IF(cpu, FLAG_V, (result ^ (result << 1)) & 0x40);
+    }
+
+    cpu->a = result;
+}
+
+void op_sbx(MOS6502 *cpu) // X = (A & X) - operand, with the flags of CMP
+{
+    byte m = fetch(cpu);
+    byte both = cpu->a & cpu->x;
+    compare(cpu, both, m);
+    cpu->x = both - m;
+}
+
+// In these two, A fights with the rest of the chip over the bus, and which of its
+// bits win depends on the chip and its temperature. $EE is what the test suite's
+// chip did.
+#define UNSTABLE_BITS 0xEE
+
+void op_ane(MOS6502 *cpu)
+{
+    cpu->a = (cpu->a | UNSTABLE_BITS) & cpu->x & fetch(cpu);
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+void op_lxa(MOS6502 *cpu)
+{
+    cpu->a = cpu->x = (cpu->a | UNSTABLE_BITS) & fetch(cpu);
+    cpu_set_zn_flags(cpu, cpu->a);
+}
+
+// Stores a value ANDed with the high byte of the base address plus 1, which is on
+// the chip's way at that moment. When the index crosses into the next page, the
+// same result also ends up as the high byte of the address.
+static void store_unstable(MOS6502 *cpu, byte value, byte index)
+{
+    word base = cpu->address - index;
+    byte result = value & ((base >> 8) + 1);
+
+    if ((base ^ cpu->address) & 0xFF00) {
+        cpu->address = (result << 8) | (cpu->address & 0x00FF);
+    }
+    cpu_write(cpu, cpu->address, result);
+}
+
+void op_sha(MOS6502 *cpu)
+{
+    store_unstable(cpu, cpu->a & cpu->x, cpu->y);
+}
+
+void op_tas(MOS6502 *cpu)
+{
+    cpu->sp = cpu->a & cpu->x;
+    store_unstable(cpu, cpu->sp, cpu->y);
+}
+
+void op_shy(MOS6502 *cpu)
+{
+    store_unstable(cpu, cpu->y, cpu->x);
+}
+
+void op_shx(MOS6502 *cpu)
+{
+    store_unstable(cpu, cpu->x, cpu->y);
+}
+
+void op_nop_read(MOS6502 *cpu)
+{
+    fetch(cpu);
+}
+
+void op_jam(MOS6502 *cpu)
+{
+    cpu_read(cpu, 0xFFFF);
+    cpu_read(cpu, 0xFFFE);
+    cpu_read(cpu, 0xFFFE);
+    for (int i = 0; i < 6; i++) {
+        cpu_read(cpu, 0xFFFF);
+    }
+    cpu->jammed = 1;
 }

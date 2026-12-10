@@ -57,6 +57,8 @@ typedef struct MOS6502 {
     byte interrupt_seen;   // an interrupt was waiting at the end of the last cycle
     byte interrupt_polled; // and at the end of the one before
 
+    byte jammed; // an opcode stopped the CPU; only a reset helps
+
     Bus *bus;
 } MOS6502;
 

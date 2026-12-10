@@ -14,7 +14,7 @@
 #define MAX_CELLS        32
 #define MAX_ACCESSES     16
 #define SHOWN_PER_OPCODE 3
-#define OFFICIAL_OPCODES 151
+#define OPCODES          256
 
 typedef struct {
     word pc;
@@ -185,6 +185,7 @@ static int run_case(MOS6502 *cpu, byte *memory, const Case *c, int show, const c
     cpu->y = c->start.y;
     cpu->sp = c->start.sp;
     cpu->status = c->start.p;
+    cpu->jammed = 0;
 
     seen_count = 0;
     int cycles = cpu_step(cpu);
@@ -260,9 +261,8 @@ int main(int argc, char **argv)
         }
     }
 
-    if (opcodes < OFFICIAL_OPCODES) {
-        printf("FAIL  opcodes: cases for %d opcodes, expected at least %d\n", opcodes,
-               OFFICIAL_OPCODES);
+    if (opcodes < OPCODES) {
+        printf("FAIL  opcodes: cases for %d opcodes, expected %d\n", opcodes, OPCODES);
         return 1;
     }
     if (failed) {

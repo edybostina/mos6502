@@ -8,10 +8,10 @@
 // $C000 and compare the trace with the log of a correct emulator, line by line.
 // The first line that differs names the instruction before it as the bug.
 
-#define START_ADDR     0xC000
-#define OFFICIAL_LINES 5003 // the rest of the log needs unofficial opcodes
-#define RESULT_ADDR    0x0002
-#define CONTEXT        5 // lines to show before the one that differs
+#define START_ADDR  0xC000
+#define LINES       8991   // the whole log
+#define RESULT_ADDR 0x0002 // for official opcodes; unofficial ones are next to it
+#define CONTEXT     5      // lines to show before the one that differs
 
 #define MAX_ROM_SIZE 0x10000
 #define MAX_LINE     128
@@ -28,11 +28,21 @@ static void normalize(char *line)
     }
 }
 
+// The log shows FF for what is in the APU's registers ("STA $4015 = FF"), but they
+// cannot be read. Blanks it out.
+static void hide_apu(char *line)
+{
+    char *operand = strstr(line, "$40");
+    if (operand && strncmp(operand + 5, " = ", 3) == 0) {
+        memcpy(operand + 8, "--", 2);
+    }
+}
+
 static int compare(MOS6502 *cpu, FILE *log)
 {
     static char history[CONTEXT][MAX_LINE];
 
-    for (int line = 1; line <= OFFICIAL_LINES; line++) {
+    for (int line = 1; line <= LINES; line++) {
         char expected[MAX_LINE];
         char got[TRACE_SIZE];
 
@@ -41,7 +51,9 @@ static int compare(MOS6502 *cpu, FILE *log)
             return 0;
         }
         normalize(expected);
+        hide_apu(expected);
         trace_text(cpu, got, sizeof(got));
+        hide_apu(got);
 
         if (strcmp(got, expected) != 0) {
             printf("FAIL  nestest: line %d of the log differs\n", line);
@@ -96,13 +108,15 @@ int main(int argc, char **argv)
     int passed = compare(&cpu, log);
 
     // The ROM's own opinion: 0, or the number of the last check that failed
-    byte result = bus_peek(&nes->bus, RESULT_ADDR);
-    if (passed && result != 0) {
-        printf("FAIL  nestest: the ROM reports error $%02X (see nestest.txt)\n", result);
+    byte official = bus_peek(&nes->bus, RESULT_ADDR);
+    byte unofficial = bus_peek(&nes->bus, RESULT_ADDR + 1);
+    if (passed && (official || unofficial)) {
+        printf("FAIL  nestest: the ROM reports errors $%02X and $%02X (see nestest.txt)\n",
+               official, unofficial);
         passed = 0;
     }
     if (passed) {
-        printf("PASS  nestest: all %d official-opcode lines match, %llu cycles\n", OFFICIAL_LINES,
+        printf("PASS  nestest: all %d lines of the log match, %llu cycles\n", LINES,
                (unsigned long long)cpu.total_cycles);
     }
 

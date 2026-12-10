@@ -32,7 +32,7 @@ FULL = HERE / "full"
 OPCODES_H = HERE.parent.parent / "include" / "opcodes.h"
 
 
-def official_opcodes():
+def known_opcodes():
     found = re.findall(r"^#define OP_\w+\s+0x([0-9A-Fa-f]{2})", OPCODES_H.read_text(), re.M)
     return sorted(opcode.lower() for opcode in found)
 
@@ -81,7 +81,7 @@ def main():
     if sys.argv[1:] not in ([], ["--sample"]):
         sys.exit(__doc__)
     FULL.mkdir(exist_ok=True)
-    opcodes = official_opcodes()
+    opcodes = known_opcodes()
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(fetch, opcodes))
     if "--sample" in sys.argv:

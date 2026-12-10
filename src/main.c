@@ -8,7 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define EXIT_USAGE 2 // bad arguments, or a file that cannot be loaded
+#define EXIT_USAGE  2 // bad arguments, or a file that cannot be loaded
+#define EXIT_JAMMED 3 // the program ran into an opcode that stops the CPU
 
 static void print_usage(FILE *out)
 {
@@ -92,13 +93,17 @@ static int run(Platform *platform, const byte *data, size_t size, int trace)
     cpu.no_decimal = platform->no_decimal;
     cpu_reset(&cpu);
 
-    while (!platform->stopped) {
+    while (!platform->stopped && !cpu.jammed) {
         if (trace) {
             trace_line(&cpu, stderr);
         }
         cpu_step(&cpu);
     }
 
+    if (cpu.jammed) {
+        fprintf(stderr, "the CPU jammed: opcode $%02X at $%04X\n", cpu.opcode, (word)(cpu.pc - 1));
+        return EXIT_JAMMED;
+    }
     return platform->exit_code;
 }
 

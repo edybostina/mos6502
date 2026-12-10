@@ -4,7 +4,7 @@
 #include "mos6502.h"
 
 struct Instruction {
-    const char *name;
+    const char *name; // starts with a * if it is unofficial, as in nestest.log
     void (*operate)(MOS6502 *);
     void (*mode)(MOS6502 *);
 };
@@ -87,7 +87,29 @@ void op_cld(MOS6502 *cpu);
 void op_sed(MOS6502 *cpu);
 
 void op_nop(MOS6502 *cpu);
-void op_xxx(MOS6502 *cpu); // :) illegal opcodes
+
+// unofficial :)
+void op_slo(MOS6502 *cpu);
+void op_rla(MOS6502 *cpu);
+void op_sre(MOS6502 *cpu);
+void op_rra(MOS6502 *cpu);
+void op_dcp(MOS6502 *cpu);
+void op_isb(MOS6502 *cpu);
+void op_sax(MOS6502 *cpu);
+void op_lax(MOS6502 *cpu);
+void op_las(MOS6502 *cpu);
+void op_anc(MOS6502 *cpu);
+void op_alr(MOS6502 *cpu);
+void op_arr(MOS6502 *cpu);
+void op_sbx(MOS6502 *cpu);
+void op_ane(MOS6502 *cpu);
+void op_lxa(MOS6502 *cpu);
+void op_sha(MOS6502 *cpu);
+void op_tas(MOS6502 *cpu);
+void op_shy(MOS6502 *cpu);
+void op_shx(MOS6502 *cpu);
+void op_nop_read(MOS6502 *cpu);
+void op_jam(MOS6502 *cpu);
 
 // The addressing modes leave the operand's address in cpu->address, and make the
 // extra reads that the chip makes on the way. Indexing takes a cycle more when it
