@@ -50,12 +50,28 @@ typedef struct MOS6502 {
 
     uint64_t total_cycles; // total elapsed cycles since reset
 
+    byte nmi_line;    // level of the NMI line at the last step, to see its edges
+    byte irq_masked;  // the I flag as the next IRQ check sees it (CLI, SEI and PLP lag)
+    byte in_sequence; // the last step was an interrupt or BRK: run one instruction first
+    byte nmi_pending; // an edge was seen and not served yet
+
     Bus *bus;
 } MOS6502;
 
+typedef enum {
+    INTERRUPT_NONE,
+    INTERRUPT_NMI,
+    INTERRUPT_IRQ,
+} Interrupt;
+
 void cpu_connect_bus(MOS6502 *cpu, Bus *bus);
 void cpu_reset(MOS6502 *cpu);
+
+// Runs one instruction, or takes a waiting interrupt; returns the cycles it took
 int cpu_step(MOS6502 *cpu);
+
+// What the next cpu_step will take instead of running the instruction at PC
+Interrupt cpu_next_interrupt(const MOS6502 *cpu);
 
 static inline byte cpu_read(MOS6502 *cpu, word addr)
 {

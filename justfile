@@ -71,6 +71,8 @@ _test flags dir:
     @./{{dir}}/cpu_cycles
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/bus_peek.c {{CORE_SOURCES}} -o {{dir}}/bus_peek
     @./{{dir}}/bus_peek
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/interrupts.c {{CORE_SOURCES}} -o {{dir}}/interrupts
+    @./{{dir}}/interrupts
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/trace.c {{CORE_SOURCES}} -o {{dir}}/trace
     @./{{dir}}/trace
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/klaus.c {{CORE_SOURCES}} -o {{dir}}/klaus

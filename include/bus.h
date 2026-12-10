@@ -37,6 +37,13 @@ typedef uint16_t word;
 typedef struct Bus {
     byte *ram;
     byte rom_locked;
+
+    // Interrupt lines into the CPU, nonzero while a device asserts them. Devices
+    // that share the IRQ line take one bit each, so that one letting go does not
+    // release it for the others.
+    byte nmi;
+    byte irq;
+
     Platform *platform;
 } Bus;
 

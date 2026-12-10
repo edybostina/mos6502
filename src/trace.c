@@ -87,6 +87,12 @@ int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size)
 
 void trace_line(const MOS6502 *cpu, FILE *out)
 {
+    Interrupt interrupt = cpu_next_interrupt(cpu);
+    if (interrupt != INTERRUPT_NONE) {
+        fprintf(out, "[%s]\n", interrupt == INTERRUPT_NMI ? "NMI" : "IRQ");
+        return;
+    }
+
     char text[DISASM_SIZE];
     int length = disassemble(cpu, cpu->pc, text, sizeof(text));
 

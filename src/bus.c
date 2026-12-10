@@ -13,6 +13,8 @@ void bus_init(Bus *bus, Platform *platform)
 
     memset(bus->ram, 0, MEM_SIZE);
     bus->rom_locked = 0;
+    bus->nmi = 0;
+    bus->irq = 0;
     bus->platform = platform;
 
     if (platform && platform->init) {

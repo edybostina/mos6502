@@ -13,7 +13,8 @@
 // peeks: the machine does not change.
 int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size);
 
-// Prints one line for the instruction at PC, before it runs
+// Prints one line for what the next cpu_step will do: the instruction at PC, or
+// [NMI] or [IRQ]
 void trace_line(const MOS6502 *cpu, FILE *out);
 
 #endif // __TRACE_H

@@ -43,12 +43,10 @@ Worth keeping:
 
 Needs work:
   - `just test` checks results on every official opcode but timing on only a
-    few, and no interrupts; Phase 1 items 7-8 and nestest (Phase 3 item 4)
-    cover those.
+    few; Phase 1 item 8 and nestest (Phase 3 item 4) cover that.
   - bus.h mixes three machines' address maps: Apple II ($C000 keyboard,
     $F800 monitor), NES ($07FF RAM mirror) and the basic platform ($FF00
     output).
-  - The CPU cannot take interrupts yet (Phase 1 item 7).
 
 ================================================================================
 PHASE 0: MAKE THE CPU CORRECT  [COMPLETE]
@@ -166,19 +164,19 @@ step API and the trace log built here.
         Diffing your log against a known-good one finds the first wrong
         instruction in seconds. Stepping through it in lldb takes an evening.
 
-   7. Interrupts: NMI and IRQ
+   7. Interrupts: NMI and IRQ [DONE]
       Effort: S-M | Unlocks: NES vblank (every game), MMC3 IRQ, APU IRQ
-      Scope: nmi and irq lines the platform sets, checked by cpu_step between
-        instructions. Taking one: push PC, push status with B clear and U
-        set, set I, load the vector at $FFFA (NMI) or $FFFE (IRQ); 7 cycles.
-        IRQ is level-triggered and masked by I. NMI is edge-triggered and
-        cannot be masked.
-      Note: CLI, SEI and PLP change I too late for the IRQ check that follows
-        them, so their effect on IRQs is delayed by one instruction. RTI's is
-        immediate.
-      Done: a hand-written test (or Klaus's 6502_interrupt_test, which needs
-        a small feedback register in the harness) takes both vectors, and RTI
-        returns to the right place with the right flags.
+      Now: the platform sets bus->nmi and bus->irq, and cpu_step checks them
+        between instructions. Taking one is a step of its own: 7 cycles, B
+        clear in the pushed status. IRQ is level-triggered and masked by I;
+        devices sharing it take one bit each. NMI is edge-triggered and goes
+        first. CLI, SEI and PLP act on IRQs one instruction late, RTI at
+        once, and a handler always runs one instruction before the next
+        interrupt. The trace prints [NMI] or [IRQ]. tests/interrupts.c covers
+        all of it, with a timer device that raises and acknowledges IRQs.
+      Note: left for the per-cycle CPU (Phase 3 item 7): an NMI hijacking a
+        BRK or IRQ already under way, the exact cycle the lines are sampled
+        in, and the IRQ delay after a taken branch.
 
    8. Per-opcode tests
       Effort: M | Unlocks: exact cycle counts, Phase 3 item 7
@@ -319,7 +317,8 @@ line, cycles included.
         cpu_write tick the machine one cycle each, and add the dummy reads
         and writes the chip does on its remaining cycles. The cycle count
         then falls out of the accesses instead of the table. Callers stop
-        ticking after cpu_step.
+        ticking after cpu_step. Interrupt lines are sampled per cycle too
+        (see the note in Phase 1 item 7).
       Done: the per-opcode suite matches access by access, not just in count;
         nestest.log still matches; blargg's cpu_dummy_reads passes once the
         PPU registers it reads exist (Phase 4 item 1).
