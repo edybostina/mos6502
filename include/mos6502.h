@@ -46,6 +46,8 @@ typedef struct MOS6502 {
     word address;       // what the instruction works on
     word branch_offset; // how far a branch goes, sign-extended
 
+    byte no_decimal; // set it for a 2A03, whose ADC and SBC ignore the D flag
+
     uint64_t total_cycles; // total elapsed cycles since reset
 
     byte nmi_line;    // level of the NMI line at the last step, to see its edges
@@ -62,6 +64,7 @@ typedef enum {
     INTERRUPT_IRQ,
 } Interrupt;
 
+// Call this first: it also makes the CPU a plain 6502, decimal mode included
 void cpu_connect_bus(MOS6502 *cpu, Bus *bus);
 void cpu_reset(MOS6502 *cpu);
 

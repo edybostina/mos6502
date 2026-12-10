@@ -364,7 +364,7 @@ byte op_adc(MOS6502 *cpu)
 
     word temp = (word)cpu->a + (word)cpu->fetched_data + (word)CPU_GET_FLAG(cpu, FLAG_C);
 
-    if (CPU_GET_FLAG(cpu, FLAG_D)) {
+    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
         cpu->a = adc_decimal(cpu, temp);
         return 1;
     }
@@ -392,7 +392,7 @@ byte op_sbc(MOS6502 *cpu)
     CPU_SET_FLAG_IF(cpu, FLAG_V, (~((word)cpu->a ^ val) & ((word)cpu->a ^ temp)) & 0x0080);
     cpu_set_zn_flags(cpu, temp & 0xFF);
 
-    if (CPU_GET_FLAG(cpu, FLAG_D)) {
+    if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
         cpu->a = sbc_decimal(cpu->a, cpu->fetched_data, carry);
     } else {
         cpu->a = temp & 0xFF;

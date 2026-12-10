@@ -268,17 +268,18 @@ line, cycles included.
         2.0 files get what their header says; with none, $6000-$7FFF is open
         bus.
 
-   3. NES CPU memory map
+   3. NES CPU memory map [DONE]
       Effort: S
-      Scope: platforms/nes/: $0000-$07FF is 2KB of RAM, mirrored up to
-        $1FFF; $2000-$2007 are the PPU registers, mirrored every 8 bytes up
-        to $3FFF (stubs until Phase 4); $4000-$4017 are APU and I/O (stubs);
-        $4020-$FFFF goes to the mapper. Unmapped reads return open bus (the
-        last value on the bus), not 0.
-      Note: the 2A03 has no decimal mode: SED sets the flag, and ADC/SBC
-        ignore it. Give MOS6502 a `decimal_enabled` field that the NES
-        platform clears, instead of #ifdef-ing it out, so one core serves
-        both.
+      Now: platforms/nes/nes.c: 2KB of RAM four times up to $1FFF, the PPU's 8
+        registers repeated up to $3FFF, APU and controllers at $4000-$4017,
+        and the mapper from $4020. The registers are stubs. Unmapped and
+        write-only addresses read as open bus, the last byte read or written.
+        $4015 drives all but bit 5 and stays off the bus; $4016 and $4017
+        drive bits 0-4. The PPU has a bus latch of its own. MOS6502 has a
+        no_decimal field, which main sets from the platform's.
+        tests/nes.c checks all of it.
+      Note: `mos6502 game.nes` runs the game's code now, but a game that waits
+        for vblank waits forever until Phase 4 item 1. --trace shows it.
 
    4. nestest, automation mode
       Effort: M | Unlocks: a CPU you can trust under real NES software

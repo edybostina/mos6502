@@ -332,6 +332,7 @@ void cpu_reset(MOS6502 *cpu)
 void cpu_connect_bus(MOS6502 *cpu, Bus *bus)
 {
     cpu->bus = bus;
+    cpu->no_decimal = 0;
 }
 
 Interrupt cpu_next_interrupt(const MOS6502 *cpu)

@@ -2,6 +2,7 @@
 #include "platform.h"
 #include "trace.h"
 #include "nes/cartridge.h"
+#include "nes/nes.h"
 #include "platform_basic.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +16,8 @@ static void print_usage(FILE *out)
                  "       mos6502 --info <file.nes>\n"
                  "\n"
                  "Without --platform, a file with an iNES header runs on the NES and\n"
-                 "anything else on the basic platform.\n"
+                 "anything else on the basic platform. The NES has no picture, sound or\n"
+                 "controllers yet, so its programs run in the dark until Ctrl-C.\n"
                  "\n"
                  "--trace prints every instruction to stderr before it runs, in the\n"
                  "format of nestest.log.\n"
@@ -87,6 +89,7 @@ static int run(Platform *platform, const byte *data, size_t size, int trace)
     }
 
     cpu_connect_bus(&cpu, &platform->bus);
+    cpu.no_decimal = platform->no_decimal;
     cpu_reset(&cpu);
 
     while (!platform->stopped) {
@@ -147,17 +150,20 @@ int main(int argc, char **argv)
     }
 
     int exit_code = EXIT_USAGE;
+    Platform *(*create)(void) = NULL;
 
     if (strcmp(platform_name, "basic") == 0) {
-        Platform *platform = platform_basic_create();
-        if (platform) {
-            exit_code = run(platform, data, size, trace);
-            platform->destroy(platform);
-        } else {
-            fprintf(stderr, "out of memory\n");
-        }
+        create = platform_basic_create;
     } else if (strcmp(platform_name, "nes") == 0) {
-        fprintf(stderr, "%s: the NES platform does not exist yet\n", path);
+        create = platform_nes_create;
+    }
+
+    Platform *platform = create ? create() : NULL;
+    if (platform) {
+        exit_code = run(platform, data, size, trace);
+        platform->destroy(platform);
+    } else if (create) {
+        fprintf(stderr, "out of memory\n");
     } else {
         fprintf(stderr, "unknown platform: %s\n", platform_name);
     }

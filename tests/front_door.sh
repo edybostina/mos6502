@@ -47,8 +47,9 @@ if [ "$code" -ne 7 ]; then
     echo "FAIL  the frame counter counts: exit code $code (expected 7)"
     failures=$((failures + 1))
 fi
-expect "iNES header picks the NES" 2 "NES platform" "$tmp/game.nes"
-expect "--platform beats the header" 2 "NES platform" --platform nes examples/hello.bin
+expect "iNES header picks the NES" 2 "NES: the iNES header is cut short" "$tmp/game.nes"
+expect "a mapper that is not there yet" 2 "NES: mapper 4: this mapper is not supported" "$tmp/mmc3.nes"
+expect "--platform beats the header" 2 "NES: not an iNES file" --platform nes examples/hello.bin
 expect "unknown platform" 2 "unknown platform: c64" --platform c64 examples/hello.bin
 expect "file too short" 2 "got 3" "$tmp/short.bin"
 expect "file too long" 2 "got 65537" "$tmp/long.bin"

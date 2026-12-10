@@ -12,7 +12,8 @@ typedef struct Platform Platform;
 // the other.
 struct Platform {
     const char *name;
-    Bus bus;
+    Bus bus;        // works once a program is loaded
+    int no_decimal; // the machine's CPU has no decimal mode
 
     // put a program file into the machine; returns 0 and prints why if it cannot
     int (*load)(Platform *platform, const byte *data, size_t size);
