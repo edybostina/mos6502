@@ -168,9 +168,7 @@ step API and the trace log built here.
         once, and a handler always runs one instruction before the next
         interrupt. The trace prints [NMI] or [IRQ]. tests/interrupts.c covers
         all of it, with a timer device that raises and acknowledges IRQs.
-      Note: left for the per-cycle CPU (Phase 3 item 7): an NMI hijacking a
-        BRK or IRQ already under way, the exact cycle the lines are sampled
-        in, and the IRQ delay after a taken branch.
+      Note: Phase 3 item 7 made the timing exact to the cycle.
 
    8. Per-opcode tests [DONE]
       Effort: M | Unlocks: exact cycle counts, Phase 3 item 7
@@ -184,7 +182,7 @@ step API and the trace log built here.
       Note: the full run found a JSR bug nothing else had: the chip pushes the
         return address before it reads the target's high byte, so a JSR
         running on the stack can overwrite its own operand. The bus accesses
-        are in the data too, and only counted until Phase 3 item 7.
+        are in the data too, and compared since Phase 3 item 7.
         Klaus checks results, not timing; these check both.
 
    INTERMISSION: cool programs
@@ -311,20 +309,20 @@ line, cycles included.
       Note: some of these ship as MMC1 cartridges; those join the suite
         after Phase 5 item 3.
 
-   7. Per-cycle CPU
+   7. Per-cycle CPU [DONE]
       Effort: M-L | Depends: Phase 1 item 8 | Unlocks: Phase 4's timing
-      Scope: every cycle of a 6502 is a bus access, so make cpu_read and
-        cpu_write tick the machine one cycle each, and add the dummy reads
-        and writes the chip does on its remaining cycles. The cycle count
-        then falls out of the accesses instead of the table. Callers stop
-        ticking after cpu_step. Interrupt lines are sampled per cycle too
-        (see the note in Phase 1 item 7).
-      Done: the per-opcode suite matches access by access, not just in count;
-        nestest.log still matches; blargg's cpu_dummy_reads passes once the
-        PPU registers it reads exist (Phase 4 item 1).
-      Note: do this before the PPU depends on the old model. Ticking only
-        after a whole instruction puts a $2002 read several dots off, and the
-        timing tests in Phases 4-6 see it.
+      Now: cpu_read and cpu_write each take one cycle, and the instructions
+        make every read and write the chip makes, dummy ones included. The
+        cycle count is the number of accesses; the table has none any more.
+        A bus access is also the machine's clock, so Platform has no tick:
+        a machine moves its other parts on in its own read and write.
+        tests/opcodes.c compares every access of every case.
+      Note: the interrupt lines are sampled in every cycle and count if they
+        were up at the end of the second to last one. Taken branches check at
+        other times, and an NMI in the first 4 cycles of a BRK or IRQ takes
+        it over; tests/interrupts.c has the tables. blargg's cpu_dummy_reads
+        and cpu_interrupts_v2 join once the PPU and APU exist (Phase 4 item
+        1, Phase 6 item 1).
 
 ================================================================================
 PHASE 4: PPU  (pictures; the largest single piece of the project)

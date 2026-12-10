@@ -113,12 +113,6 @@ static int nes_load(Platform *platform, const byte *data, size_t size)
     return 1;
 }
 
-static void nes_tick(Platform *platform, int cycles)
-{
-    (void)platform; // nothing here runs by itself yet
-    (void)cycles;
-}
-
 static void nes_destroy(Platform *platform)
 {
     cartridge_free(&((Nes *)platform)->cartridge);
@@ -137,7 +131,6 @@ Platform *platform_nes_create(void)
         .bus = {.read = nes_read, .peek = nes_peek, .write = nes_write, .context = nes},
         .no_decimal = 1,
         .load = nes_load,
-        .tick = nes_tick,
         .destroy = nes_destroy,
     };
     return &nes->platform;

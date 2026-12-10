@@ -127,7 +127,7 @@ static void test_every_opcode_has_an_entry(void)
 {
     int missing = 0;
     for (int i = 0; i < 256; i++) {
-        missing += !lookup[i].name || !lookup[i].operate || !lookup[i].mode || !lookup[i].cycles;
+        missing += !lookup[i].name || !lookup[i].operate || !lookup[i].mode;
     }
     check_int("opcodes without an entry in the table", missing, 0);
 }

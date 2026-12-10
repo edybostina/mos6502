@@ -96,8 +96,7 @@ static int run(Platform *platform, const byte *data, size_t size, int trace)
         if (trace) {
             trace_line(&cpu, stderr);
         }
-        int cycles = cpu_step(&cpu);
-        platform->tick(platform, cycles);
+        cpu_step(&cpu);
     }
 
     return platform->exit_code;

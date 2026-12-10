@@ -28,7 +28,7 @@ static void normalize(char *line)
     }
 }
 
-static int compare(MOS6502 *cpu, Platform *nes, FILE *log)
+static int compare(MOS6502 *cpu, FILE *log)
 {
     static char history[CONTEXT][MAX_LINE];
 
@@ -54,7 +54,7 @@ static int compare(MOS6502 *cpu, Platform *nes, FILE *log)
         }
 
         strcpy(history[line % CONTEXT], expected);
-        nes->tick(nes, cpu_step(cpu));
+        cpu_step(cpu);
     }
     return 1;
 }
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
     cpu_reset(&cpu);
     cpu.pc = START_ADDR;
 
-    int passed = compare(&cpu, nes, log);
+    int passed = compare(&cpu, log);
 
     // The ROM's own opinion: 0, or the number of the last check that failed
     byte result = bus_peek(&nes->bus, RESULT_ADDR);

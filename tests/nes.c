@@ -123,7 +123,7 @@ static void run(MOS6502 *cpu, Platform *nes, int instructions)
     cpu->no_decimal = nes->no_decimal;
     cpu_reset(cpu);
     for (int i = 0; i < instructions; i++) {
-        nes->tick(nes, cpu_step(cpu));
+        cpu_step(cpu);
     }
 }
 

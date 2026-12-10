@@ -8,310 +8,288 @@ static byte fetch(MOS6502 *cpu)
     return cpu->fetched_data;
 }
 
-static inline void branch(MOS6502 *cpu)
+// The last three cycles of an instruction that reads, changes and writes: the chip
+// writes the old value back while it works out the new one
+static void write_back(MOS6502 *cpu, byte result)
 {
-    cpu->cycles++;
-    cpu->address = cpu->pc + cpu->branch_offset;
+    if (lookup[cpu->opcode].mode == addr_acc) {
+        cpu->a = result;
+    } else {
+        cpu_write(cpu, cpu->address, cpu->fetched_data);
+        cpu_write(cpu, cpu->address, result);
+    }
+}
 
-    if ((cpu->address & 0xFF00) != (cpu->pc & 0xFF00)) {
-        cpu->cycles++;
+// A taken branch looks at the interrupt lines at other times than the rest: before
+// its second cycle and, if it crosses into another page, before its fourth, but
+// not before its third
+static void branch(MOS6502 *cpu)
+{
+    byte polled = cpu->interrupt_polled;
+    word target = cpu->pc + cpu->branch_offset;
+
+    cpu_read(cpu, cpu->pc);
+    if ((target ^ cpu->pc) & 0xFF00) {
+        cpu_read(cpu, (cpu->pc & 0xFF00) | (target & 0x00FF)); // the high byte is not fixed yet
+        cpu->interrupt_polled |= polled;
+    } else {
+        cpu->interrupt_polled = polled;
     }
 
-    cpu->pc = cpu->address;
+    cpu->pc = target;
 }
 
-byte addr_imp(MOS6502 *cpu)
+void addr_imp(MOS6502 *cpu)
 {
-    (void)cpu;
-    return 0;
+    cpu_read(cpu, cpu->pc);
 }
 
-byte addr_acc(MOS6502 *cpu)
+void addr_acc(MOS6502 *cpu)
 {
+    cpu_read(cpu, cpu->pc);
     cpu->fetched_data = cpu->a;
-    return 0;
 }
 
-byte addr_imm(MOS6502 *cpu)
+void addr_imm(MOS6502 *cpu)
 {
     cpu->address = cpu->pc++;
-    return 0;
 }
 
-byte addr_zp0(MOS6502 *cpu)
+void addr_zp0(MOS6502 *cpu)
 {
-    cpu->address = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-    cpu->address &= 0x00FF;
-    return 0;
+    cpu->address = cpu_read(cpu, cpu->pc++);
 }
 
-byte addr_rel(MOS6502 *cpu)
+static void zero_page_indexed(MOS6502 *cpu, byte index)
 {
-    cpu->branch_offset = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-
-    if (cpu->branch_offset & 0x80) {
-        cpu->branch_offset |= 0xFF00;
-    }
-
-    return 0;
+    byte base = cpu_read(cpu, cpu->pc++);
+    cpu_read(cpu, base); // while it adds the index
+    cpu->address = (byte)(base + index);
 }
 
-byte addr_ind(MOS6502 *cpu)
+void addr_zp0x(MOS6502 *cpu)
 {
-    word ptr_lo = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-    word ptr_hi = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
+    zero_page_indexed(cpu, cpu->x);
+}
 
-    word ptr = (ptr_hi << 8) | ptr_lo;
+void addr_zp0y(MOS6502 *cpu)
+{
+    zero_page_indexed(cpu, cpu->y);
+}
+
+void addr_rel(MOS6502 *cpu)
+{
+    cpu->branch_offset = (word)(int8_t)cpu_read(cpu, cpu->pc++);
+}
+
+static word read_operand_word(MOS6502 *cpu)
+{
+    word lo = cpu_read(cpu, cpu->pc++);
+    word hi = cpu_read(cpu, cpu->pc++);
+    return (hi << 8) | lo;
+}
+
+void addr_abs(MOS6502 *cpu)
+{
+    cpu->address = read_operand_word(cpu);
+}
+
+void addr_jsr(MOS6502 *cpu)
+{
+    cpu->address = cpu_read(cpu, cpu->pc++);
+}
+
+void addr_ind(MOS6502 *cpu)
+{
+    word ptr = read_operand_word(cpu);
     // NMOS bug: the pointer never carries into its high byte, so JMP ($xxFF) reads $xx00
     word ptr_next = (ptr & 0xFF00) | ((ptr + 1) & 0x00FF);
-    cpu->address = (cpu_read(cpu, ptr_next) << 8) | cpu_read(cpu, ptr);
-    return 0;
-}
 
-byte addr_abs(MOS6502 *cpu)
-{
-    word lo = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-    word hi = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
+    word lo = cpu_read(cpu, ptr);
+    word hi = cpu_read(cpu, ptr_next);
     cpu->address = (hi << 8) | lo;
-    return 0;
 }
 
-byte addr_jsr(MOS6502 *cpu)
+// Adds an index to a base address. The chip adds the low bytes first and reads from
+// there at once, with the base's high byte. Without a carry that is the operand; with
+// one, or if the instruction writes, it was a wasted read.
+static void add_index(MOS6502 *cpu, word base, byte index, int writes)
 {
-    cpu->address = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-    return 0;
-}
+    cpu->address = base + index;
 
-byte addr_zp0x(MOS6502 *cpu)
-{
-    word addr = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-
-    addr = (addr + cpu->x) & 0x00FF;
-    cpu->address = addr;
-
-    return 0;
-}
-
-byte addr_zp0y(MOS6502 *cpu)
-{
-    word addr = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-
-    addr = (addr + cpu->y) & 0x00FF;
-    cpu->address = addr;
-
-    return 0;
-}
-
-byte addr_absx(MOS6502 *cpu)
-{
-    word lo = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-    word hi = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-
-    word abs_addr = (hi << 8) | lo;
-    cpu->address = abs_addr + cpu->x;
-
-    if ((cpu->address & 0xFF00) != (hi << 8)) {
-        return 1;
+    word first_try = (base & 0xFF00) | (cpu->address & 0x00FF);
+    if (writes || first_try != cpu->address) {
+        cpu_read(cpu, first_try);
     }
-
-    return 0;
 }
 
-byte addr_absy(MOS6502 *cpu)
+void addr_absx(MOS6502 *cpu)
 {
-    word lo = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-    word hi = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-
-    word abs_addr = (hi << 8) | lo;
-    cpu->address = abs_addr + cpu->y;
-
-    if ((cpu->address & 0xFF00) != (hi << 8)) {
-        return 1;
-    }
-
-    return 0;
+    add_index(cpu, read_operand_word(cpu), cpu->x, 0);
 }
 
-byte addr_indx(MOS6502 *cpu)
+void addr_absxw(MOS6502 *cpu)
 {
-    word t = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-
-    word lo = cpu_read(cpu, (word)(t + (word)cpu->x) & 0x00FF);
-    word hi = cpu_read(cpu, (word)(t + (word)cpu->x + 1) & 0x00FF);
-
-    cpu->address = (hi << 8) | lo;
-    return 0;
+    add_index(cpu, read_operand_word(cpu), cpu->x, 1);
 }
 
-byte addr_indy(MOS6502 *cpu)
+void addr_absy(MOS6502 *cpu)
 {
-    word t = cpu_read(cpu, cpu->pc);
-    cpu->pc++;
-
-    word lo = cpu_read(cpu, t & 0x00FF);
-    word hi = cpu_read(cpu, (t + 1) & 0x00FF);
-
-    word ptr_addr = (hi << 8) | lo;
-    cpu->address = ptr_addr + cpu->y;
-
-    if ((cpu->address & 0xFF00) != (hi << 8)) {
-        return 1;
-    }
-
-    return 0;
+    add_index(cpu, read_operand_word(cpu), cpu->y, 0);
 }
+
+void addr_absyw(MOS6502 *cpu)
+{
+    add_index(cpu, read_operand_word(cpu), cpu->y, 1);
+}
+
+// A pointer in page zero, which wraps around inside it
+static word read_zero_page_word(MOS6502 *cpu, byte ptr)
+{
+    word lo = cpu_read(cpu, ptr);
+    word hi = cpu_read(cpu, (byte)(ptr + 1));
+    return (hi << 8) | lo;
+}
+
+void addr_indx(MOS6502 *cpu)
+{
+    zero_page_indexed(cpu, cpu->x);
+    cpu->address = read_zero_page_word(cpu, cpu->address);
+}
+
+void addr_indy(MOS6502 *cpu)
+{
+    byte ptr = cpu_read(cpu, cpu->pc++);
+    add_index(cpu, read_zero_page_word(cpu, ptr), cpu->y, 0);
+}
+
+void addr_indyw(MOS6502 *cpu)
+{
+    byte ptr = cpu_read(cpu, cpu->pc++);
+    add_index(cpu, read_zero_page_word(cpu, ptr), cpu->y, 1);
+}
+
 // ----------------------------------------------------------------
 // ----------------------------------------------------------------
 
-byte op_lda(MOS6502 *cpu)
+void op_lda(MOS6502 *cpu)
 {
     fetch(cpu);
     cpu->a = cpu->fetched_data;
     cpu_set_zn_flags(cpu, cpu->a);
-    return 1;
 }
 
-byte op_ldx(MOS6502 *cpu)
+void op_ldx(MOS6502 *cpu)
 {
     fetch(cpu);
     cpu->x = cpu->fetched_data;
     cpu_set_zn_flags(cpu, cpu->x);
-    return 1;
 }
 
-byte op_ldy(MOS6502 *cpu)
+void op_ldy(MOS6502 *cpu)
 {
     fetch(cpu);
     cpu->y = cpu->fetched_data;
     cpu_set_zn_flags(cpu, cpu->y);
-    return 1;
 }
 
-byte op_pha(MOS6502 *cpu)
+void op_pha(MOS6502 *cpu)
 {
     cpu_push(cpu, cpu->a);
-    return 0;
 }
 
-byte op_pla(MOS6502 *cpu)
+void op_pla(MOS6502 *cpu)
 {
+    cpu_read(cpu, STACK_BASE_ADDR + cpu->sp); // while it moves the stack pointer
     cpu->a = cpu_pop(cpu);
     cpu_set_zn_flags(cpu, cpu->a);
-    return 0;
 }
 
-byte op_php(MOS6502 *cpu)
+void op_php(MOS6502 *cpu)
 {
     cpu_push(cpu, cpu->status | FLAG_B | FLAG_U);
-    return 0;
 }
 
-byte op_plp(MOS6502 *cpu)
+void op_plp(MOS6502 *cpu)
 {
+    cpu_read(cpu, STACK_BASE_ADDR + cpu->sp); // while it moves the stack pointer
     cpu->status = (cpu_pop(cpu) & ~FLAG_B) | FLAG_U;
-    return 0;
 }
 
-byte op_sta(MOS6502 *cpu)
+void op_sta(MOS6502 *cpu)
 {
     cpu_write(cpu, cpu->address, cpu->a);
-    return 0;
 }
 
-byte op_stx(MOS6502 *cpu)
+void op_stx(MOS6502 *cpu)
 {
     cpu_write(cpu, cpu->address, cpu->x);
-    return 0;
 }
 
-byte op_sty(MOS6502 *cpu)
+void op_sty(MOS6502 *cpu)
 {
     cpu_write(cpu, cpu->address, cpu->y);
-    return 0;
 }
 
-byte op_jmp(MOS6502 *cpu)
+void op_jmp(MOS6502 *cpu)
 {
     cpu->pc = cpu->address;
-    return 0;
 }
 
-byte op_bpl(MOS6502 *cpu)
+void op_bpl(MOS6502 *cpu)
 {
     if (!CPU_GET_FLAG(cpu, FLAG_N)) {
         branch(cpu);
     }
-    return 0;
 }
 
-byte op_bmi(MOS6502 *cpu)
+void op_bmi(MOS6502 *cpu)
 {
     if (CPU_GET_FLAG(cpu, FLAG_N)) {
         branch(cpu);
     }
-    return 0;
 }
 
-byte op_bvc(MOS6502 *cpu)
+void op_bvc(MOS6502 *cpu)
 {
     if (!CPU_GET_FLAG(cpu, FLAG_V)) {
         branch(cpu);
     }
-    return 0;
 }
 
-byte op_bvs(MOS6502 *cpu)
+void op_bvs(MOS6502 *cpu)
 {
     if (CPU_GET_FLAG(cpu, FLAG_V)) {
         branch(cpu);
     }
-    return 0;
 }
 
-byte op_bcc(MOS6502 *cpu)
+void op_bcc(MOS6502 *cpu)
 {
     if (!CPU_GET_FLAG(cpu, FLAG_C)) {
         branch(cpu);
     }
-    return 0;
 }
 
-byte op_bcs(MOS6502 *cpu)
+void op_bcs(MOS6502 *cpu)
 {
     if (CPU_GET_FLAG(cpu, FLAG_C)) {
         branch(cpu);
     }
-    return 0;
 }
 
-byte op_bne(MOS6502 *cpu)
+void op_bne(MOS6502 *cpu)
 {
     if (!CPU_GET_FLAG(cpu, FLAG_Z)) {
         branch(cpu);
     }
-    return 0;
 }
 
-byte op_beq(MOS6502 *cpu)
+void op_beq(MOS6502 *cpu)
 {
     if (CPU_GET_FLAG(cpu, FLAG_Z)) {
         branch(cpu);
     }
-    return 0;
 }
 
 // NMOS decimal mode: Z comes from the binary sum, N and V from the result
@@ -358,7 +336,7 @@ static byte sbc_decimal(byte a, byte m, byte carry)
     return ((hi & 0x0F) << 4) | (lo & 0x0F);
 }
 
-byte op_adc(MOS6502 *cpu)
+void op_adc(MOS6502 *cpu)
 {
     fetch(cpu);
 
@@ -366,7 +344,7 @@ byte op_adc(MOS6502 *cpu)
 
     if (CPU_GET_FLAG(cpu, FLAG_D) && !cpu->no_decimal) {
         cpu->a = adc_decimal(cpu, temp);
-        return 1;
+        return;
     }
 
     CPU_SET_FLAG_IF(cpu, FLAG_C, temp > 0xFF);
@@ -376,11 +354,9 @@ byte op_adc(MOS6502 *cpu)
 
     cpu->a = temp & 0xFF;
     cpu_set_zn_flags(cpu, cpu->a);
-
-    return 1;
 }
 
-byte op_sbc(MOS6502 *cpu)
+void op_sbc(MOS6502 *cpu)
 {
     fetch(cpu);
 
@@ -397,77 +373,65 @@ byte op_sbc(MOS6502 *cpu)
     } else {
         cpu->a = temp & 0xFF;
     }
-
-    return 1;
 }
 
-byte op_clc(MOS6502 *cpu)
+void op_clc(MOS6502 *cpu)
 {
     CPU_CLR_FLAG(cpu, FLAG_C);
-    return 0;
 }
-byte op_sec(MOS6502 *cpu)
+void op_sec(MOS6502 *cpu)
 {
     CPU_SET_FLAG(cpu, FLAG_C);
-    return 0;
 }
-byte op_cli(MOS6502 *cpu)
+void op_cli(MOS6502 *cpu)
 {
     CPU_CLR_FLAG(cpu, FLAG_I);
-    return 0;
 }
-byte op_sei(MOS6502 *cpu)
+void op_sei(MOS6502 *cpu)
 {
     CPU_SET_FLAG(cpu, FLAG_I);
-    return 0;
 }
-byte op_clv(MOS6502 *cpu)
+void op_clv(MOS6502 *cpu)
 {
     CPU_CLR_FLAG(cpu, FLAG_V);
-    return 0;
 }
-byte op_cld(MOS6502 *cpu)
+void op_cld(MOS6502 *cpu)
 {
     CPU_CLR_FLAG(cpu, FLAG_D);
-    return 0;
 }
-byte op_sed(MOS6502 *cpu)
+void op_sed(MOS6502 *cpu)
 {
     CPU_SET_FLAG(cpu, FLAG_D);
-    return 0;
 }
 
-byte op_and(MOS6502 *cpu)
+void op_and(MOS6502 *cpu)
 {
     fetch(cpu);
 
     cpu->a &= cpu->fetched_data;
 
     cpu_set_zn_flags(cpu, cpu->a);
-    return 1;
 }
 
-byte op_ora(MOS6502 *cpu)
+void op_ora(MOS6502 *cpu)
 {
     fetch(cpu);
 
     cpu->a |= cpu->fetched_data;
 
     cpu_set_zn_flags(cpu, cpu->a);
-    return 1;
 }
 
-byte op_eor(MOS6502 *cpu)
+void op_eor(MOS6502 *cpu)
 {
     fetch(cpu);
 
     cpu->a ^= cpu->fetched_data;
 
     cpu_set_zn_flags(cpu, cpu->a);
-    return 1;
 }
 
-byte op_asl(MOS6502 *cpu)
+void op_asl(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = (word)cpu->fetched_data << 1;
@@ -475,34 +439,24 @@ byte op_asl(MOS6502 *cpu)
     CPU_SET_FLAG_IF(cpu, FLAG_C, temp & 0x100);
 
     temp &= 0xFF;
-    if (lookup[cpu->opcode].mode == addr_acc) {
-        cpu->a = temp;
-    } else {
-        cpu_write(cpu, cpu->address, temp);
-    }
+    write_back(cpu, temp);
 
     cpu_set_zn_flags(cpu, temp);
-    return 0;
 }
 
-byte op_lsr(MOS6502 *cpu)
+void op_lsr(MOS6502 *cpu)
 {
     fetch(cpu);
 
     CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->fetched_data & 0x01);
     word temp = cpu->fetched_data >> 1;
 
-    if (lookup[cpu->opcode].mode == addr_acc) {
-        cpu->a = temp;
-    } else {
-        cpu_write(cpu, cpu->address, temp);
-    }
+    write_back(cpu, temp);
 
     cpu_set_zn_flags(cpu, temp);
-    return 0;
 }
 
-byte op_rol(MOS6502 *cpu)
+void op_rol(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = (word)(cpu->fetched_data << 1) | (CPU_GET_FLAG(cpu, FLAG_C) ? 1 : 0);
@@ -510,131 +464,111 @@ byte op_rol(MOS6502 *cpu)
     CPU_SET_FLAG_IF(cpu, FLAG_C, temp & 0x100);
 
     temp &= 0xFF;
-    if (lookup[cpu->opcode].mode == addr_acc) {
-        cpu->a = temp;
-    } else {
-        cpu_write(cpu, cpu->address, temp);
-    }
+    write_back(cpu, temp);
 
     cpu_set_zn_flags(cpu, temp);
-    return 0;
 }
 
-byte op_ror(MOS6502 *cpu)
+void op_ror(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = (word)(cpu->fetched_data >> 1) | (CPU_GET_FLAG(cpu, FLAG_C) ? 0x80 : 0);
 
     CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->fetched_data & 0x01);
 
-    if (lookup[cpu->opcode].mode == addr_acc) {
-        cpu->a = temp;
-    } else {
-        cpu_write(cpu, cpu->address, temp);
-    }
+    write_back(cpu, temp);
 
     cpu_set_zn_flags(cpu, temp);
-    return 0;
 }
 
-byte op_cmp(MOS6502 *cpu)
+void op_cmp(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = (word)cpu->a - (word)cpu->fetched_data;
     CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->a >= cpu->fetched_data);
     cpu_set_zn_flags(cpu, temp & 0xFF);
-    return 1;
 }
 
-byte op_cpx(MOS6502 *cpu)
+void op_cpx(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = (word)cpu->x - (word)cpu->fetched_data;
     CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->x >= cpu->fetched_data);
     cpu_set_zn_flags(cpu, temp & 0xFF);
-    return 0;
 }
 
-byte op_cpy(MOS6502 *cpu)
+void op_cpy(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = (word)cpu->y - (word)cpu->fetched_data;
     CPU_SET_FLAG_IF(cpu, FLAG_C, cpu->y >= cpu->fetched_data);
     cpu_set_zn_flags(cpu, temp & 0xFF);
-    return 0;
 }
 
-byte op_inc(MOS6502 *cpu)
+void op_inc(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = cpu->fetched_data + 1;
-    cpu_write(cpu, cpu->address, temp & 0x00FF);
+    write_back(cpu, temp & 0x00FF);
     cpu_set_zn_flags(cpu, temp & 0x00FF);
-    return 0;
 }
 
-byte op_dec(MOS6502 *cpu)
+void op_dec(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = cpu->fetched_data - 1;
-    cpu_write(cpu, cpu->address, temp & 0x00FF);
+    write_back(cpu, temp & 0x00FF);
     cpu_set_zn_flags(cpu, temp & 0x00FF);
-    return 0;
 }
 
-byte op_inx(MOS6502 *cpu)
+void op_inx(MOS6502 *cpu)
 {
     cpu->x++;
     cpu_set_zn_flags(cpu, cpu->x);
-    return 0;
 }
 
-byte op_dex(MOS6502 *cpu)
+void op_dex(MOS6502 *cpu)
 {
     cpu->x--;
     cpu_set_zn_flags(cpu, cpu->x);
-    return 0;
 }
 
-byte op_iny(MOS6502 *cpu)
+void op_iny(MOS6502 *cpu)
 {
     cpu->y++;
     cpu_set_zn_flags(cpu, cpu->y);
-    return 0;
 }
 
-byte op_dey(MOS6502 *cpu)
+void op_dey(MOS6502 *cpu)
 {
     cpu->y--;
     cpu_set_zn_flags(cpu, cpu->y);
-    return 0;
 }
 
-byte op_jsr(MOS6502 *cpu)
+void op_jsr(MOS6502 *cpu)
 {
     // The chip pushes before it reads the target's high byte, which matters when
     // the JSR itself sits on the stack. PC is at that byte, the last of the JSR,
     // and that is the address RTS expects.
+    cpu_read(cpu, STACK_BASE_ADDR + cpu->sp);
     cpu_push_word(cpu, cpu->pc);
     cpu->pc = (cpu_read(cpu, cpu->pc) << 8) | cpu->address;
-    return 0;
 }
 
-byte op_rts(MOS6502 *cpu)
+void op_rts(MOS6502 *cpu)
 {
-    cpu->pc = cpu_pop_word(cpu) + 1;
-    return 0;
-}
-
-byte op_rti(MOS6502 *cpu)
-{
-    cpu->status = cpu_pop(cpu);
-    cpu->status &= ~FLAG_B;
-    cpu->status |= FLAG_U;
+    cpu_read(cpu, STACK_BASE_ADDR + cpu->sp); // while it moves the stack pointer
     cpu->pc = cpu_pop_word(cpu);
-    return 0;
+    cpu_read(cpu, cpu->pc++);
 }
-byte op_bit(MOS6502 *cpu)
+
+void op_rti(MOS6502 *cpu)
+{
+    cpu_read(cpu, STACK_BASE_ADDR + cpu->sp); // while it moves the stack pointer
+    cpu->status = (cpu_pop(cpu) & ~FLAG_B) | FLAG_U;
+    cpu->pc = cpu_pop_word(cpu);
+}
+void op_bit(MOS6502 *cpu)
 {
     fetch(cpu);
     word temp = cpu->a & cpu->fetched_data;
@@ -642,69 +576,55 @@ byte op_bit(MOS6502 *cpu)
     CPU_SET_FLAG_IF(cpu, FLAG_Z, (temp & 0xFF) == 0);
     CPU_SET_FLAG_IF(cpu, FLAG_N, cpu->fetched_data & 0x80);
     CPU_SET_FLAG_IF(cpu, FLAG_V, cpu->fetched_data & 0x40);
-
-    return 0;
 }
 
-byte op_tax(MOS6502 *cpu)
+void op_tax(MOS6502 *cpu)
 {
     cpu->x = cpu->a;
     cpu_set_zn_flags(cpu, cpu->x);
-    return 0;
 }
 
-byte op_txa(MOS6502 *cpu)
+void op_txa(MOS6502 *cpu)
 {
     cpu->a = cpu->x;
     cpu_set_zn_flags(cpu, cpu->a);
-    return 0;
 }
 
-byte op_tsx(MOS6502 *cpu)
+void op_tsx(MOS6502 *cpu)
 {
     cpu->x = cpu->sp;
     cpu_set_zn_flags(cpu, cpu->x);
-    return 0;
 }
 
-byte op_txs(MOS6502 *cpu)
+void op_txs(MOS6502 *cpu)
 {
     cpu->sp = cpu->x;
-    return 0;
 }
 
-byte op_tay(MOS6502 *cpu)
+void op_tay(MOS6502 *cpu)
 {
     cpu->y = cpu->a;
     cpu_set_zn_flags(cpu, cpu->y);
-    return 0;
 }
 
-byte op_tya(MOS6502 *cpu)
+void op_tya(MOS6502 *cpu)
 {
     cpu->a = cpu->y;
     cpu_set_zn_flags(cpu, cpu->a);
-    return 0;
 }
 
-byte op_nop(MOS6502 *cpu)
+void op_nop(MOS6502 *cpu)
 {
     (void)cpu;
-    return 0;
 }
 
-byte op_brk(MOS6502 *cpu)
+void op_brk(MOS6502 *cpu)
 {
     cpu->pc++; // BRK skips a padding byte
-    cpu_push_word(cpu, cpu->pc);
-    cpu_push(cpu, cpu->status | FLAG_B | FLAG_U);
-    CPU_SET_FLAG(cpu, FLAG_I);
-    cpu->pc = cpu_read_word(cpu, ADDR_IRQ_VECTOR);
-    return 0;
+    cpu_enter_handler(cpu, FLAG_B);
 }
 
-byte op_xxx(MOS6502 *cpu)
+void op_xxx(MOS6502 *cpu)
 {
     (void)cpu;
-    return 0;
 }

@@ -17,8 +17,6 @@ struct Platform {
 
     // put a program file into the machine; returns 0 and prints why if it cannot
     int (*load)(Platform *platform, const byte *data, size_t size);
-    // let the rest of the machine catch up with the CPU
-    void (*tick)(Platform *platform, int cycles);
     void (*destroy)(Platform *platform);
 
     int stopped; // set by the platform when the machine should stop running

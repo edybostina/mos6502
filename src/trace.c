@@ -54,7 +54,7 @@ int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size)
                  bus_peek(bus, target));
         return 2;
     }
-    if (ins->mode == addr_indy) {
+    if (ins->mode == addr_indy || ins->mode == addr_indyw) {
         word base = peek_pointer(cpu, lo);
         word target = base + cpu->y;
         snprintf(text, size, "%s ($%02X),Y = %04X @ %04X = %02X", name, lo, base, target,
@@ -69,8 +69,9 @@ int disassemble(const MOS6502 *cpu, word addr, char *text, size_t size)
         }
         return 3;
     }
-    if (ins->mode == addr_absx || ins->mode == addr_absy) {
-        int by_x = ins->mode == addr_absx;
+    if (ins->mode == addr_absx || ins->mode == addr_absxw || ins->mode == addr_absy
+        || ins->mode == addr_absyw) {
+        int by_x = ins->mode == addr_absx || ins->mode == addr_absxw;
         word target = abs + (by_x ? cpu->x : cpu->y);
         snprintf(text, size, "%s $%04X,%c @ %04X = %02X", name, abs, by_x ? 'X' : 'Y', target,
                  bus_peek(bus, target));

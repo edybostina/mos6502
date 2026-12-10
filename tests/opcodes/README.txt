@@ -17,5 +17,5 @@ One case per line, everything in hex:
 The first registers and memory are the state before the instruction, the second
 registers and the changes the state after it. Memory is addr:data; changes lists
 only the bytes that differ from before. There is one bus access per cycle,
-Raddr:data for a read and Waddr:data for a write. The runner only counts them
-until the per-cycle CPU (docs/order.txt, Phase 3 item 7) can match them.
+Raddr:data for a read and Waddr:data for a write, and the runner compares every
+one of them.
