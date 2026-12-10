@@ -21,7 +21,7 @@ TEST_ROM_DIR := TEST_DIR + "/roms"
 
 # Source files
 CORE_SOURCES := SRC_DIR + "/mos6502.c " + SRC_DIR + "/instructions.c " + SRC_DIR + "/trace.c"
-NES_SOURCES := PLATFORM_DIR + "/nes/cartridge.c"
+NES_SOURCES := PLATFORM_DIR + "/nes/cartridge.c " + PLATFORM_DIR + "/nes/mapper.c " + PLATFORM_DIR + "/nes/nrom.c"
 SOURCES := SRC_DIR + "/main.c " + CORE_SOURCES + " " + PLATFORM_DIR + "/platform_basic.c " + NES_SOURCES
 
 # Output binary
@@ -87,6 +87,8 @@ _test flags dir:
     @./{{dir}}/platform_basic
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/cartridge.c {{NES_SOURCES}} -o {{dir}}/cartridge
     @./{{dir}}/cartridge
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/mapper.c {{NES_SOURCES}} -o {{dir}}/mapper
+    @./{{dir}}/mapper
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/interrupts.c {{CORE_SOURCES}} -o {{dir}}/interrupts
     @./{{dir}}/interrupts
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/trace.c {{CORE_SOURCES}} -o {{dir}}/trace

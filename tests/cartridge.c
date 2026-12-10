@@ -69,6 +69,7 @@ static void test_contents(void)
         check("PRG ROM size", cartridge.prg_rom_size, 2 * PRG);
         check("first byte of PRG ROM", cartridge.prg_rom[0], 0x11);
         check("last byte of PRG ROM", cartridge.prg_rom[2 * PRG - 1], 0x22);
+        check("PRG RAM is assumed to be 8KB", cartridge.prg_ram_size, 0x2000);
         check("CHR size", cartridge.chr_size, CHR);
         check("CHR is ROM", cartridge.chr_is_ram, 0);
         check("first byte of CHR ROM", cartridge.chr[0], 0x33);
@@ -149,7 +150,27 @@ static void test_nes2(void)
     load("NES 2.0", size);
     check("is seen", cartridge.is_nes2, 1);
     check("with its mapper", cartridge.mapper, 0x41);
+    check("and no PRG RAM unless the header says so", cartridge.prg_ram_size, 0);
     cartridge_free(&cartridge);
+
+    file[10] = 0x07;
+    load("NES 2.0 with PRG RAM", size);
+    check("8KB of PRG RAM", cartridge.prg_ram_size, 0x2000);
+    cartridge_free(&cartridge);
+    file[10] = 0x50;
+    load("NES 2.0 with battery-backed PRG RAM", size);
+    check("2KB of PRG RAM", cartridge.prg_ram_size, 0x0800);
+    cartridge_free(&cartridge);
+
+    file[11] = 0x07;
+    check_error("CHR RAM next to CHR ROM", size, "needs NES 2.0 features that are not supported");
+    file[5] = 0;
+    load("NES 2.0 with CHR RAM", HEADER + PRG);
+    check("CHR is RAM in NES 2.0", cartridge.chr_is_ram, 1);
+    cartridge_free(&cartridge);
+    file[11] = 0x00;
+    check_error("no CHR at all", size, "needs NES 2.0 features that are not supported");
+    file[5] = 1;
 
     file[8] = 0x01;
     check_error("a mapper above 255", size, "needs NES 2.0 features that are not supported");

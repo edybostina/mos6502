@@ -17,10 +17,12 @@ typedef struct {
     int mapper;
     Mirroring mirroring;
     int has_battery; // PRG RAM keeps its contents when the power is off
-    int is_nes2;     // NES 2.0 header, read as plain iNES
+    int is_nes2;     // NES 2.0 header; plain iNES cannot say how much PRG RAM there is
 
     byte *prg_rom; // what the CPU sees
     size_t prg_rom_size;
+    byte *prg_ram; // NULL if there is none
+    size_t prg_ram_size;
     byte *chr; // what the PPU sees: ROM, or RAM if the file has no CHR ROM
     size_t chr_size;
     int chr_is_ram;

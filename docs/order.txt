@@ -247,20 +247,26 @@ line, cycles included.
         trainer is skipped. `mos6502 --info game.nes` prints all of it.
         Truncated files are refused. tests/cartridge.c makes its files up in
         memory.
-      Note: NES 2.0 files are read as plain iNES, and refused if they use the
-        fields that extend the mapper number or the sizes. Some old dumps have
+      Note: from NES 2.0 headers only the PRG RAM size is used so far. Files
+        are refused if they need the larger mapper numbers or ROM sizes, or
+        unusual CHR RAM. Some old dumps have
         a tool's name ("DiskDude!") over bytes 7-15, which would garble the
         mapper number, so byte 7 is ignored when bytes 12-15 are not 0.
 
-   2. Mapper interface and mapper 0 (NROM)
+   2. Mapper interface and mapper 0 (NROM) [DONE]
       Effort: S | Unlocks: Donkey Kong, Super Mario Bros, nestest; Phase 5
-      Scope: struct Mapper { cpu_read, cpu_write, ppu_read, ppu_write,
-        mirroring, irq } and a constructor per mapper number. NROM maps PRG
-        at $8000-$FFFF (16KB mirrored twice, or 32KB), CHR at PPU $0000-$1FFF,
-        and 8KB of PRG RAM at $6000-$7FFF.
-      Note: shape the interface for MMC3 now, which has to watch PPU address
-        line A12 to clock its IRQ (Phase 5 item 4), even though NROM ignores
-        all of it.
+      Now: platforms/nes/mapper.h has struct Mapper: cpu_read, cpu_write,
+        ppu_read, ppu_write, the current mirroring and an irq line.
+        mapper_init picks the board by number and refuses the ones it does
+        not know. cpu_read gets the open bus value and returns it where the
+        board has nothing. nrom.c is mapper 0, checked by tests/mapper.c.
+      Note: the shape for MMC3 is two optional hooks, ppu_address (every
+        address the PPU puts out) and cpu_cycle. Its counter takes a rise of
+        A12 only after the line was low for 3 CPU cycles.
+        Real NROM boards have no PRG RAM, except Family BASIC. Plain iNES
+        cannot say so and gets 8KB, which blargg's ROMs need (item 6). NES
+        2.0 files get what their header says; with none, $6000-$7FFF is open
+        bus.
 
    3. NES CPU memory map
       Effort: S
@@ -431,6 +437,10 @@ Ordered by payoff per line of code.
         in control, CHR bank 0, CHR bank 1 or the PRG bank, chosen by
         address. Control sets mirroring and the PRG and CHR banking modes.
         8KB of PRG RAM at $6000.
+      Note: of two writes on consecutive cycles, the shift register ignores
+        the second (the bit 7 reset always works). Read-modify-write
+        instructions write twice, and Bill & Ted's Excellent Adventure
+        depends on this. Needs the per-cycle CPU (Phase 3 item 7).
       Done: The Legend of Zelda, Metroid, Mega Man 2.
 
    4. MMC3 (mapper 4)
