@@ -42,6 +42,7 @@ expect "missing file" 2 "nope.bin" "$tmp/nope.bin"
 expect "a directory" 2 "$tmp" "$tmp"
 expect "no arguments" 2 "usage:"
 expect "--platform without a name" 2 "usage:" --platform
+expect "--trace" 0 "FFC0  A2 00     LDX #\$00                        A:00 X:00 Y:00 P:24 SP:FD CYC:7" --trace examples/hello.bin
 expect "--help" 0 "usage:" --help
 
 if [ "$failures" -ne 0 ]; then

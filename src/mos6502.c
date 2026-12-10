@@ -92,25 +92,25 @@ void init_lookup_table()
     lookup[OP_DEY] = (struct Instruction){"DEY", op_dey, addr_imp, 2};
 
     // shift
-    lookup[OP_ASL_ACC] = (struct Instruction){"ASL", op_asl, addr_imp, 2};
+    lookup[OP_ASL_ACC] = (struct Instruction){"ASL", op_asl, addr_acc, 2};
     lookup[OP_ASL_ZP0] = (struct Instruction){"ASL", op_asl, addr_zp0, 5};
     lookup[OP_ASL_ZP0_X] = (struct Instruction){"ASL", op_asl, addr_zp0x, 6};
     lookup[OP_ASL_ABS] = (struct Instruction){"ASL", op_asl, addr_abs, 6};
     lookup[OP_ASL_ABS_X] = (struct Instruction){"ASL", op_asl, addr_absx, 7};
 
-    lookup[OP_LSR_ACC] = (struct Instruction){"LSR", op_lsr, addr_imp, 2};
+    lookup[OP_LSR_ACC] = (struct Instruction){"LSR", op_lsr, addr_acc, 2};
     lookup[OP_LSR_ZP0] = (struct Instruction){"LSR", op_lsr, addr_zp0, 5};
     lookup[OP_LSR_ZP0_X] = (struct Instruction){"LSR", op_lsr, addr_zp0x, 6};
     lookup[OP_LSR_ABS] = (struct Instruction){"LSR", op_lsr, addr_abs, 6};
     lookup[OP_LSR_ABS_X] = (struct Instruction){"LSR", op_lsr, addr_absx, 7};
 
-    lookup[OP_ROL_ACC] = (struct Instruction){"ROL", op_rol, addr_imp, 2};
+    lookup[OP_ROL_ACC] = (struct Instruction){"ROL", op_rol, addr_acc, 2};
     lookup[OP_ROL_ZP0] = (struct Instruction){"ROL", op_rol, addr_zp0, 5};
     lookup[OP_ROL_ZP0_X] = (struct Instruction){"ROL", op_rol, addr_zp0x, 6};
     lookup[OP_ROL_ABS] = (struct Instruction){"ROL", op_rol, addr_abs, 6};
     lookup[OP_ROL_ABS_X] = (struct Instruction){"ROL", op_rol, addr_absx, 7};
 
-    lookup[OP_ROR_ACC] = (struct Instruction){"ROR", op_ror, addr_imp, 2};
+    lookup[OP_ROR_ACC] = (struct Instruction){"ROR", op_ror, addr_acc, 2};
     lookup[OP_ROR_ZP0] = (struct Instruction){"ROR", op_ror, addr_zp0, 5};
     lookup[OP_ROR_ZP0_X] = (struct Instruction){"ROR", op_ror, addr_zp0x, 6};
     lookup[OP_ROR_ABS] = (struct Instruction){"ROR", op_ror, addr_abs, 6};

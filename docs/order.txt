@@ -151,17 +151,18 @@ step API and the trace log built here.
         on Linux (gcc) and macOS (clang) for every push and pull request.
       Note: a phase branch merges only when both machines are green.
 
-   6. Disassembler and a nestest-format trace log
+   6. Disassembler and a nestest-format trace log [DONE]
       Effort: M | Unlocks: diff-based debugging for the rest of the project
-      Scope: one line per instruction, in the format nestest.log uses:
-          C000  4C F5 C5  JMP $C5F5        A:00 X:00 Y:00 P:24 SP:FD CYC:7
-        behind a --trace flag, so it costs nothing when off. nestest.log also
-        prints the memory an operand refers to (STA $01 = 00); read it with
-        bus_peek.
-      Note: printing operands needs the addressing mode. Comparing the mode
-        pointer against addr_* (as fetch() does) works; an enum next to it
-        is cleaner. Give ASL/LSR/ROL/ROR A their own addr_acc instead of
-        sharing addr_imp, so the disassembler can print "A".
+      Now: --trace prints one line per instruction to stderr, before it runs,
+        in nestest.log's format without the PPU column (Phase 4 adds it):
+          C000  4C F5 C5  JMP $C5F5                       A:00 X:00 Y:00 ...
+        src/trace.c has trace_line() and disassemble(), which the debugger
+        can reuse. Both only peek. ASL/LSR/ROL/ROR A have their own addr_acc.
+        tests/trace.c covers every addressing mode. Unofficial opcodes print
+        as *XXX, one byte long, until Phase 3 item 5.
+      Note: checked against the real nestest.log with a scratch harness and
+        decimal mode patched out: all 5003 official-opcode lines match, CYC
+        included. Phase 3 item 4 makes that a permanent test.
         Diffing your log against a known-good one finds the first wrong
         instruction in seconds. Stepping through it in lldb takes an evening.
 
@@ -187,6 +188,11 @@ step API and the trace log built here.
         single-file JSON parser such as cJSON, or convert them to a binary
         format with a script. Start with the official opcodes.
       Note: Klaus checks results, not timing; these check both.
+
+   INTERMISSION: cool programs
+      A session just for demos like examples/fire.bin, once Phase 1 is done.
+      Start by picking an assembler (ca65, for one), so that examples/ holds
+      sources instead of hand-made listings.
 
 ================================================================================
 PHASE 2: SHAPE FOR REAL MACHINES

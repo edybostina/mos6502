@@ -91,6 +91,7 @@ byte op_nop(MOS6502 *cpu);
 byte op_xxx(MOS6502 *cpu); // :) illegal opcodes
 
 byte addr_imp(MOS6502 *cpu); // implied
+byte addr_acc(MOS6502 *cpu); // accumulator
 byte addr_imm(MOS6502 *cpu); // immediate
 byte addr_zp0(MOS6502 *cpu); // zero page
 byte addr_abs(MOS6502 *cpu); // absolute
