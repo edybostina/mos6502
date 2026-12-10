@@ -25,6 +25,20 @@ typedef struct {
     int waited_cycles;
 } Basic;
 
+static void flush_output(Basic *basic)
+{
+    fflush(stdout);
+    basic->output_waiting = 0;
+    basic->waited_cycles = 0;
+}
+
+static void basic_cycle(Basic *basic)
+{
+    if (basic->output_waiting && ++basic->waited_cycles >= FLUSH_CYCLES) {
+        flush_output(basic);
+    }
+}
+
 static byte basic_peek(const void *context, word addr)
 {
     const Basic *basic = context;
@@ -40,12 +54,15 @@ static byte basic_peek(const void *context, word addr)
 
 static byte basic_read(void *context, word addr)
 {
+    basic_cycle(context);
     return basic_peek(context, addr); // nothing here changes when it is read
 }
 
 static void basic_write(void *context, word addr, byte data)
 {
     Basic *basic = context;
+
+    basic_cycle(basic);
 
     if (addr < ROM_START) {
         basic->memory[addr] = data;
@@ -74,25 +91,6 @@ static int basic_load(Platform *platform, const byte *data, size_t size)
     return 1;
 }
 
-static void flush_output(Basic *basic)
-{
-    fflush(stdout);
-    basic->output_waiting = 0;
-    basic->waited_cycles = 0;
-}
-
-static void basic_tick(Platform *platform, int cycles)
-{
-    Basic *basic = (Basic *)platform;
-
-    if (basic->output_waiting) {
-        basic->waited_cycles += cycles;
-        if (basic->waited_cycles >= FLUSH_CYCLES) {
-            flush_output(basic);
-        }
-    }
-}
-
 static void basic_destroy(Platform *platform)
 {
     flush_output((Basic *)platform);
@@ -110,7 +108,6 @@ Platform *platform_basic_create(void)
         .name = "basic",
         .bus = {.read = basic_read, .peek = basic_peek, .write = basic_write, .context = basic},
         .load = basic_load,
-        .tick = basic_tick,
         .destroy = basic_destroy,
     };
     return &basic->platform;

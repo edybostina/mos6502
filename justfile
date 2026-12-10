@@ -21,7 +21,8 @@ TEST_ROM_DIR := TEST_DIR + "/roms"
 
 # Source files
 CORE_SOURCES := SRC_DIR + "/mos6502.c " + SRC_DIR + "/instructions.c " + SRC_DIR + "/trace.c"
-SOURCES := SRC_DIR + "/main.c " + CORE_SOURCES + " " + PLATFORM_DIR + "/platform_basic.c"
+NES_SOURCES := PLATFORM_DIR + "/nes/cartridge.c " + PLATFORM_DIR + "/nes/mapper.c " + PLATFORM_DIR + "/nes/nrom.c " + PLATFORM_DIR + "/nes/nes.c"
+SOURCES := SRC_DIR + "/main.c " + CORE_SOURCES + " " + PLATFORM_DIR + "/platform_basic.c " + NES_SOURCES
 
 # Output binary
 TARGET := BIN_DIR + "/mos6502"
@@ -67,7 +68,7 @@ test: (_test RELEASE_FLAGS BUILD_DIR)
 # Run the test suite under ASan and UBSan
 test-asan: (_test ASAN_FLAGS ASAN_DIR)
 
-# Run every per-opcode case, 1.5 million of them (downloads 130MB the first time)
+# Run every per-opcode case, 2.56 million of them (downloads 220MB the first time)
 test-opcodes:
     python3 {{TEST_DIR}}/opcodes/fetch.py
     @mkdir -p {{BUILD_DIR}}
@@ -84,6 +85,12 @@ _test flags dir:
     @./{{dir}}/bus_peek
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/platform_basic.c {{PLATFORM_DIR}}/platform_basic.c -o {{dir}}/platform_basic
     @./{{dir}}/platform_basic
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/cartridge.c {{NES_SOURCES}} -o {{dir}}/cartridge
+    @./{{dir}}/cartridge
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/mapper.c {{NES_SOURCES}} -o {{dir}}/mapper
+    @./{{dir}}/mapper
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/nes.c {{CORE_SOURCES}} {{NES_SOURCES}} -o {{dir}}/nes
+    @./{{dir}}/nes
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/interrupts.c {{CORE_SOURCES}} -o {{dir}}/interrupts
     @./{{dir}}/interrupts
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/trace.c {{CORE_SOURCES}} -o {{dir}}/trace
@@ -92,6 +99,10 @@ _test flags dir:
     @./{{dir}}/opcodes {{TEST_DIR}}/opcodes/sample.txt
     {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/klaus.c {{CORE_SOURCES}} -o {{dir}}/klaus
     @./{{dir}}/klaus {{TEST_ROM_DIR}}/6502_functional_test.bin
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/nestest.c {{CORE_SOURCES}} {{NES_SOURCES}} -o {{dir}}/nestest
+    @./{{dir}}/nestest {{TEST_ROM_DIR}}/nestest.nes {{TEST_ROM_DIR}}/nestest.log
+    {{CC}} {{CFLAGS}} {{flags}} {{TEST_DIR}}/blargg.c {{CORE_SOURCES}} {{NES_SOURCES}} -o {{dir}}/blargg
+    @./{{dir}}/blargg {{TEST_ROM_DIR}}/blargg/*/*.nes
     {{CC}} {{CFLAGS}} {{flags}} {{SOURCES}} -o {{dir}}/mos6502
     @sh {{TEST_DIR}}/front_door.sh ./{{dir}}/mos6502 {{dir}}
     @echo "All tests passed"

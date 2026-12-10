@@ -127,7 +127,7 @@ static void test_every_opcode_has_an_entry(void)
 {
     int missing = 0;
     for (int i = 0; i < 256; i++) {
-        missing += !lookup[i].name || !lookup[i].operate || !lookup[i].mode || !lookup[i].cycles;
+        missing += !lookup[i].name || !lookup[i].operate || !lookup[i].mode;
     }
     check_int("opcodes without an entry in the table", missing, 0);
 }
@@ -177,7 +177,7 @@ static void test_trace_line(void)
 
     cpu_step(&cpu);
     trace_to_text(&cpu, line, sizeof(line));
-    check_text(line, "C5F7  02       *XXX                             "
+    check_text(line, "C5F7  02       *JAM                             "
                      "A:00 X:00 Y:00 P:26 SP:FD CYC:12\n");
 }
 

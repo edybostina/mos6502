@@ -27,22 +27,21 @@ retrofitting them onto state scattered through statics is painful.
 Effort is relative: S is an evening, M a few evenings, L a few weeks of them.
 
 ================================================================================
-WHERE THE TREE STANDS  (branch `phase-2`, December 2026)
+WHERE THE TREE STANDS  (branch `phase-3`, December 2026)
 ================================================================================
 
 Worth keeping:
-  - Table-driven decode: {name, operate, mode, cycles} per opcode. It is the
+  - Table-driven decode: {name, operate, mode} per opcode. It is the
     olc6502 layout from javidx9's NES series, a proven shape, and that
-    series' PPU episodes line up with Phase 4. All 151 official opcodes are
-    in the table, their base cycle counts match the reference, and
-    page-cross penalties flow through the (addr & op) return values as they
-    should.
+    series' PPU episodes line up with Phase 4. All 256 opcodes are in
+    the table, and the core makes every bus access the chip makes, one per
+    cycle.
   - The CPU knows only the Bus interface, and the platform behind it owns the
     whole machine.
   - -Wall -Wextra -Werror, clang-format and a justfile. Keep all three.
 
 Needs work:
-  - Unofficial opcodes do nothing and are one byte long (Phase 3 item 5).
+  - The NES has no picture, sound or controllers (Phases 4 and 6).
 
 ================================================================================
 PHASE 0: MAKE THE CPU CORRECT  [COMPLETE]
@@ -150,11 +149,11 @@ step API and the trace log built here.
           C000  4C F5 C5  JMP $C5F5                       A:00 X:00 Y:00 ...
         src/trace.c has trace_line() and disassemble(), which the debugger
         can reuse. Both only peek. ASL/LSR/ROL/ROR A have their own addr_acc.
-        tests/trace.c covers every addressing mode. Unofficial opcodes print
-        as *XXX, one byte long, until Phase 3 item 5.
+        tests/trace.c covers every addressing mode. Unofficial opcodes
+        are marked with a *.
       Note: checked against the real nestest.log with a scratch harness and
         decimal mode patched out: all 5003 official-opcode lines match, CYC
-        included. Phase 3 item 4 makes that a permanent test.
+        included. Phase 3 item 4 made that a permanent test.
         Diffing your log against a known-good one finds the first wrong
         instruction in seconds. Stepping through it in lldb takes an evening.
 
@@ -168,9 +167,7 @@ step API and the trace log built here.
         once, and a handler always runs one instruction before the next
         interrupt. The trace prints [NMI] or [IRQ]. tests/interrupts.c covers
         all of it, with a timer device that raises and acknowledges IRQs.
-      Note: left for the per-cycle CPU (Phase 3 item 7): an NMI hijacking a
-        BRK or IRQ already under way, the exact cycle the lines are sampled
-        in, and the IRQ delay after a taken branch.
+      Note: Phase 3 item 7 made the timing exact to the cycle.
 
    8. Per-opcode tests [DONE]
       Effort: M | Unlocks: exact cycle counts, Phase 3 item 7
@@ -179,12 +176,12 @@ step API and the trace log built here.
         committed sample of 20 per opcode; `just test-opcodes` downloads and
         runs all 10,000 per opcode, and all 1.51M pass. fetch.py converts the
         JSON to one line of text per case (tests/opcodes/README.txt) and takes
-        its opcode list from opcodes.h, so unofficial ones join by being added
-        there (Phase 3 item 5).
+        its opcode list from opcodes.h; the unofficial ones joined in Phase 3
+        item 5.
       Note: the full run found a JSR bug nothing else had: the chip pushes the
         return address before it reads the target's high byte, so a JSR
         running on the stack can overwrite its own operand. The bus accesses
-        are in the data too, and only counted until Phase 3 item 7.
+        are in the data too, and compared since Phase 3 item 7.
         Klaus checks results, not timing; these check both.
 
    INTERMISSION: cool programs
@@ -234,88 +231,106 @@ every item.
         means an addressing mode.
 
 ================================================================================
-PHASE 3: NES SKELETON  (the CPU on NES memory, no picture yet)
+PHASE 3: NES SKELETON  (the CPU on NES memory, no picture yet)  [COMPLETE]
 Goal: nestest.nes runs headless, and its trace matches nestest.log line for
 line, cycles included.
 ================================================================================
 
-   1. iNES loader
+   1. iNES loader [DONE]
       Effort: S
-      Scope: a 16-byte header: "NES" then 0x1A; byte 4 is PRG ROM in 16KB
-        units; byte 5 is CHR ROM in 8KB units (0 means the board has 8KB of
-        CHR RAM); byte 6 holds mirroring (bit 0), battery (bit 1), a 512-byte
-        trainer to skip (bit 2) and the mapper's low nibble (bits 4-7);
-        byte 7 holds the mapper's high nibble. Detect NES 2.0
-        ((byte7 & 0x0C) == 0x08) and read it as plain iNES for now.
-      Done: `mos6502 --info game.nes` prints mapper, PRG/CHR sizes and
-        mirroring.
+      Now: platforms/nes/cartridge.c reads a .nes file into a Cartridge:
+        mapper number, mirroring (four-screen included), battery, and copies
+        of PRG ROM and CHR ROM, or 8KB of CHR RAM when the file has none. A
+        trainer is skipped. `mos6502 --info game.nes` prints all of it.
+        Truncated files are refused. tests/cartridge.c makes its files up in
+        memory.
+      Note: from NES 2.0 headers only the PRG RAM size is used so far. Files
+        are refused if they need the larger mapper numbers or ROM sizes, or
+        unusual CHR RAM. Some old dumps have
+        a tool's name ("DiskDude!") over bytes 7-15, which would garble the
+        mapper number, so byte 7 is ignored when bytes 12-15 are not 0.
 
-   2. Mapper interface and mapper 0 (NROM)
+   2. Mapper interface and mapper 0 (NROM) [DONE]
       Effort: S | Unlocks: Donkey Kong, Super Mario Bros, nestest; Phase 5
-      Scope: struct Mapper { cpu_read, cpu_write, ppu_read, ppu_write,
-        mirroring, irq } and a constructor per mapper number. NROM maps PRG
-        at $8000-$FFFF (16KB mirrored twice, or 32KB), CHR at PPU $0000-$1FFF,
-        and 8KB of PRG RAM at $6000-$7FFF.
-      Note: shape the interface for MMC3 now, which has to watch PPU address
-        line A12 to clock its IRQ (Phase 5 item 4), even though NROM ignores
-        all of it.
+      Now: platforms/nes/mapper.h has struct Mapper: cpu_read, cpu_write,
+        ppu_read, ppu_write, the current mirroring and an irq line.
+        mapper_init picks the board by number and refuses the ones it does
+        not know. cpu_read gets the open bus value and returns it where the
+        board has nothing. nrom.c is mapper 0, checked by tests/mapper.c.
+      Note: the shape for MMC3 is two optional hooks, ppu_address (every
+        address the PPU puts out) and cpu_cycle. Its counter takes a rise of
+        A12 only after the line was low for 3 CPU cycles.
+        Real NROM boards have no PRG RAM, except Family BASIC. Plain iNES
+        cannot say so and gets 8KB, which blargg's ROMs need (item 6). NES
+        2.0 files get what their header says; with none, $6000-$7FFF is open
+        bus.
 
-   3. NES CPU memory map
+   3. NES CPU memory map [DONE]
       Effort: S
-      Scope: platforms/nes/: $0000-$07FF is 2KB of RAM, mirrored up to
-        $1FFF; $2000-$2007 are the PPU registers, mirrored every 8 bytes up
-        to $3FFF (stubs until Phase 4); $4000-$4017 are APU and I/O (stubs);
-        $4020-$FFFF goes to the mapper. Unmapped reads return open bus (the
-        last value on the bus), not 0.
-      Note: the 2A03 has no decimal mode: SED sets the flag, and ADC/SBC
-        ignore it. Give MOS6502 a `decimal_enabled` field that the NES
-        platform clears, instead of #ifdef-ing it out, so one core serves
-        both.
+      Now: platforms/nes/nes.c: 2KB of RAM four times up to $1FFF, the PPU's 8
+        registers repeated up to $3FFF, APU and controllers at $4000-$4017,
+        and the mapper from $4020. The registers are stubs. Unmapped and
+        write-only addresses read as open bus, the last byte read or written.
+        $4015 drives all but bit 5 and stays off the bus; $4016 and $4017
+        drive bits 0-4. The PPU has a bus latch of its own. MOS6502 has an
+        is_2a03 field, which main sets from the platform's; it turns decimal
+        mode off.
+        tests/nes.c checks all of it.
+      Note: `mos6502 game.nes` runs the game's code now, but a game that waits
+        for vblank waits forever until Phase 4 item 1. --trace shows it.
 
-   4. nestest, automation mode
+   4. nestest, automation mode [DONE]
       Effort: M | Unlocks: a CPU you can trust under real NES software
-      Scope: load nestest.nes, set PC = $C000 instead of the reset vector,
-        run with --trace, and diff against nestest.log. The first line that
-        differs is the bug. nestest leaves its result codes at $02 and $03
-        (00 00 is a pass).
-      Done: the trace matches nestest.log through the official-opcode
-        section, CYC column included. Ignore the PPU column until Phase 4.
-      Note: nestest.nes, nestest.log and nestest.txt (which explains the
-        result codes) are on the NESdev wiki's "Emulator tests" page.
+      Now: tests/nestest.c runs nestest.nes on the NES platform from $C000 and
+        compares the trace with nestest.log, CYC included and without the PPU
+        column. All 5003 lines up to the first unofficial opcode match, and
+        the ROM leaves 0 at $02. On a difference it prints both lines and the
+        five before them. The ROM, the log and nestest.txt, which explains
+        the result codes, are in tests/roms.
+      Note: since item 5 it runs to the end of the log.
 
-   5. Unofficial opcodes
+   5. Unofficial opcodes [DONE]
       Effort: M | Unlocks: the rest of nestest, the few games that use them
-      Scope: fill all 256 table entries. The stable ones are LAX, SAX, DCP,
-        ISC, SLO, RLA, SRE and RRA; the 1-, 2- and 3-byte NOPs (which still
-        read their operand and pay page-cross cycles); and SBC #imm at $EB.
-        JAM/KIL ($02 and friends) can halt the CPU with a message.
-      Done: all of nestest.log matches.
-      Note: today op_xxx is implied mode and 2 cycles, so one unofficial
-        opcode with an operand knocks PC out of step with the program. Even
-        before implementing them, give each the right length and cycles.
+      Now: all 256 opcodes are in the table, the unstable ones included. The
+        per-opcode suite covers them too: 2.56M cases pass, every bus access
+        compared. All 8991 lines of nestest.log match, and the ROM leaves 0
+        at $02 and $03. The trace marks unofficial opcodes with a *, as the
+        log does. A JAM stops the CPU until a reset; main says where and
+        exits with 3.
+      Note: ANE ($8B) and LXA ($AB) mix in bits of A that depend on the chip
+        and its temperature. We use what our tests expect: $EE, and for LXA on
+        the NES $FF. The last
+        lines of nestest.log show "= FF" for the APU's write-only registers;
+        the test ignores that one value.
 
-   6. Headless test-ROM runner
+   6. Headless test-ROM runner [DONE]
       Effort: S | Unlocks: blargg's test ROMs in `just test`
-      Scope: blargg's ROMs write a status byte to $6000 ($80 while running,
-        then a result code) and a text message from $6004. Run N frames,
-        read those, print, exit with the code.
-      Note: some of these ship as MMC1 cartridges; those join the suite
-        after Phase 5 item 3.
+      Now: tests/blargg.c runs ROMs that report through $6000: it waits for a
+        result, resets the CPU when a ROM asks for it, and prints the ROM's
+        text if it fails. 20 ROMs that need neither PPU nor APU pass: all of
+        instr_test-v5, two of instr_misc and cpu_reset. To add one, put it in
+        tests/roms/blargg.
+      Note: it found that a reset must keep A, X, Y and the flags; only
+        power-on clears them, which cpu_connect_bus does now. It also expects
+        LXA to mix in $FF, not $EE, on the NES. Waiting for the PPU or APU:
+        the rest of instr_misc, instr_timing, cpu_interrupts_v2,
+        cpu_exec_space and cpu_dummy_writes. Some others ship as MMC1
+        cartridges and join after Phase 5 item 3.
 
-   7. Per-cycle CPU
+   7. Per-cycle CPU [DONE]
       Effort: M-L | Depends: Phase 1 item 8 | Unlocks: Phase 4's timing
-      Scope: every cycle of a 6502 is a bus access, so make cpu_read and
-        cpu_write tick the machine one cycle each, and add the dummy reads
-        and writes the chip does on its remaining cycles. The cycle count
-        then falls out of the accesses instead of the table. Callers stop
-        ticking after cpu_step. Interrupt lines are sampled per cycle too
-        (see the note in Phase 1 item 7).
-      Done: the per-opcode suite matches access by access, not just in count;
-        nestest.log still matches; blargg's cpu_dummy_reads passes once the
-        PPU registers it reads exist (Phase 4 item 1).
-      Note: do this before the PPU depends on the old model. Ticking only
-        after a whole instruction puts a $2002 read several dots off, and the
-        timing tests in Phases 4-6 see it.
+      Now: cpu_read and cpu_write each take one cycle, and the instructions
+        make every read and write the chip makes, dummy ones included. The
+        cycle count is the number of accesses; the table has none any more.
+        A bus access is also the machine's clock, so Platform has no tick:
+        a machine moves its other parts on in its own read and write.
+        tests/opcodes.c compares every access of every case.
+      Note: the interrupt lines are sampled in every cycle and count if they
+        were up at the end of the second to last one. Taken branches check at
+        other times, and an NMI in the first 4 cycles of a BRK or IRQ takes
+        it over; tests/interrupts.c has the tables. blargg's cpu_dummy_reads
+        and cpu_interrupts_v2 join once the PPU and APU exist (Phase 4 item
+        1, Phase 6 item 1).
 
 ================================================================================
 PHASE 4: PPU  (pictures; the largest single piece of the project)
@@ -429,6 +444,10 @@ Ordered by payoff per line of code.
         in control, CHR bank 0, CHR bank 1 or the PRG bank, chosen by
         address. Control sets mirroring and the PRG and CHR banking modes.
         8KB of PRG RAM at $6000.
+      Note: of two writes on consecutive cycles, the shift register ignores
+        the second (the bit 7 reset always works). Read-modify-write
+        instructions write twice, and Bill & Ted's Excellent Adventure
+        depends on this. Needs the per-cycle CPU (Phase 3 item 7).
       Done: The Legend of Zelda, Metroid, Mega Man 2.
 
    4. MMC3 (mapper 4)

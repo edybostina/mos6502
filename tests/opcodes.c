@@ -6,13 +6,15 @@
 #include <string.h>
 
 // Runs the SingleStepTests cases (tests/opcodes/README.txt has the format): set
-// up the registers and memory, run one instruction, and compare the registers,
-// the memory and the number of cycles.
+// up the registers and memory, run one instruction, and compare the registers and
+// every bus access: one per cycle, in order, with its address and data. If those
+// match, so does the memory.
 
 #define MAX_LINE         2048
 #define MAX_CELLS        32
+#define MAX_ACCESSES     16
 #define SHOWN_PER_OPCODE 3
-#define OFFICIAL_OPCODES 151
+#define OPCODES          256
 
 typedef struct {
     word pc;
@@ -25,22 +27,41 @@ typedef struct {
 } Cell;
 
 typedef struct {
+    char kind; // 'R' or 'W'
+    word addr;
+    byte data;
+} Access;
+
+typedef struct {
     byte opcode;
     Registers start, end;
     Cell memory[MAX_CELLS];
-    Cell changes[MAX_CELLS];
-    int memory_count, change_count;
-    int cycles;
+    int memory_count;
+    Access accesses[MAX_ACCESSES];
+    int access_count;
 } Case;
 
-static Cell writes[MAX_CELLS]; // what the instruction wrote
-static int write_count;
+static Access seen[MAX_ACCESSES]; // what the instruction did
+static int seen_count;
+
+static void log_access(char kind, word addr, byte data)
+{
+    if (seen_count < MAX_ACCESSES) {
+        seen[seen_count] = (Access){kind, addr, data};
+    }
+    seen_count++;
+}
+
+static byte log_read(void *context, word addr)
+{
+    byte data = flat_read(context, addr);
+    log_access('R', addr, data);
+    return data;
+}
 
 static void log_write(void *context, word addr, byte data)
 {
-    if (write_count < MAX_CELLS) {
-        writes[write_count++] = (Cell){addr, data};
-    }
+    log_access('W', addr, data);
     flat_write(context, addr, data);
 }
 
@@ -95,42 +116,61 @@ static int parse_cells(const char **text, Cell *cells, int *count)
     return 1;
 }
 
+static int parse_accesses(const char **text, Access *accesses, int *count)
+{
+    *count = 0;
+    while (**text == 'R' || **text == 'W') {
+        unsigned long addr, data;
+        char kind = *(*text)++;
+        if (*count == MAX_ACCESSES || !parse_hex(text, 0xFFFF, &addr) || *(*text)++ != ':'
+            || !parse_hex(text, 0xFF, &data)) {
+            return 0;
+        }
+        accesses[(*count)++] = (Access){kind, addr, data};
+        *text += strspn(*text, " \n");
+    }
+    return *count > 0 && **text == '\0';
+}
+
 static int parse_case(const char *text, Case *c)
 {
     unsigned long opcode;
+    Cell changes[MAX_CELLS]; // follow from the accesses
+    int change_count;
     if (!parse_hex(&text, 0xFF, &opcode) || !parse_bar(&text) || !parse_registers(&text, &c->start)
         || !parse_bar(&text) || !parse_cells(&text, c->memory, &c->memory_count)
         || !parse_bar(&text) || !parse_registers(&text, &c->end) || !parse_bar(&text)
-        || !parse_cells(&text, c->changes, &c->change_count) || !parse_bar(&text)) {
+        || !parse_cells(&text, changes, &change_count) || !parse_bar(&text)
+        || !parse_accesses(&text, c->accesses, &c->access_count)) {
         return 0;
     }
     c->opcode = opcode;
-
-    c->cycles = 0;
-    for (; *text; text++) {
-        c->cycles += *text == ':';
-    }
-    return c->cycles > 0;
+    return 1;
 }
 
-static const Cell *find_cell(const Cell *cells, int count, word addr)
+static void print_state(const char *label, Registers r, const Access *accesses, int count)
 {
-    for (int i = 0; i < count; i++) {
-        if (cells[i].addr == addr) {
-            return &cells[i];
-        }
-    }
-    return NULL;
-}
-
-static void print_registers(const char *label, Registers r, int cycles)
-{
-    printf("      %-8s PC=%04X A=%02X X=%02X Y=%02X SP=%02X P=%02X", label, r.pc, r.a, r.x, r.y,
+    printf("      %-8s PC=%04X A=%02X X=%02X Y=%02X SP=%02X P=%02X ", label, r.pc, r.a, r.x, r.y,
            r.sp, r.p);
-    if (cycles) {
-        printf("  %d cycles", cycles);
+    for (int i = 0; i < count && i < MAX_ACCESSES; i++) {
+        printf(" %c%04X:%02X", accesses[i].kind, accesses[i].addr, accesses[i].data);
     }
     printf("\n");
+}
+
+static int same_accesses(const Case *c)
+{
+    if (seen_count != c->access_count) {
+        return 0;
+    }
+    for (int i = 0; i < seen_count; i++) {
+        const Access *want = &c->accesses[i];
+        if (seen[i].kind != want->kind || seen[i].addr != want->addr
+            || seen[i].data != want->data) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 // Memory is all zeros before and after. Prints what went wrong if show is set.
@@ -145,50 +185,28 @@ static int run_case(MOS6502 *cpu, byte *memory, const Case *c, int show, const c
     cpu->y = c->start.y;
     cpu->sp = c->start.sp;
     cpu->status = c->start.p;
+    cpu->jammed = 0;
 
-    write_count = 0;
+    seen_count = 0;
     int cycles = cpu_step(cpu);
 
     Registers got = {cpu->pc, cpu->a, cpu->x, cpu->y, cpu->sp, cpu->status};
-    int registers_ok = got.pc == c->end.pc && got.a == c->end.a && got.x == c->end.x
-                       && got.y == c->end.y && got.sp == c->end.sp && got.p == c->end.p;
-    int ok = registers_ok && cycles == c->cycles;
+    int ok = got.pc == c->end.pc && got.a == c->end.a && got.x == c->end.x && got.y == c->end.y
+             && got.sp == c->end.sp && got.p == c->end.p && same_accesses(c)
+             && cycles == c->access_count;
 
     if (!ok && show) {
         printf("FAIL  %s:%d: %02X %s\n", file, line, c->opcode, lookup[c->opcode].name);
-        print_registers("start", c->start, 0);
-        print_registers("got", got, cycles);
-        print_registers("expected", c->end, c->cycles);
-    }
-
-    // Every byte the case changes must have changed, and every byte the
-    // instruction wrote must hold what the case says
-    for (int i = 0; i < c->change_count + write_count; i++) {
-        word addr = i < c->change_count ? c->changes[i].addr : writes[i - c->change_count].addr;
-        const Cell *want = find_cell(c->changes, c->change_count, addr);
-        if (!want) {
-            want = find_cell(c->memory, c->memory_count, addr);
-        }
-        if (!want || memory[addr] != want->data) {
-            if (show) {
-                printf("FAIL  %s:%d: %02X %s: $%04X holds %02X, ", file, line, c->opcode,
-                       lookup[c->opcode].name, addr, memory[addr]);
-                if (want) {
-                    printf("expected %02X\n", want->data);
-                } else {
-                    printf("and should not have been written\n");
-                }
-            }
-            ok = 0;
-            break;
-        }
+        print_state("start", c->start, NULL, 0);
+        print_state("got", got, seen, seen_count);
+        print_state("expected", c->end, c->accesses, c->access_count);
     }
 
     for (int i = 0; i < c->memory_count; i++) {
         memory[c->memory[i].addr] = 0;
     }
-    for (int i = 0; i < write_count; i++) {
-        memory[writes[i].addr] = 0;
+    for (int i = 0; i < seen_count && i < MAX_ACCESSES; i++) {
+        memory[seen[i].addr] = 0;
     }
     return ok;
 }
@@ -205,6 +223,7 @@ int main(int argc, char **argv)
     static FlatMemory memory;
 
     flat_init(&memory);
+    memory.bus.read = log_read;
     memory.bus.write = log_write;
     cpu_connect_bus(&cpu, &memory.bus);
     cpu_reset(&cpu);
@@ -242,9 +261,8 @@ int main(int argc, char **argv)
         }
     }
 
-    if (opcodes < OFFICIAL_OPCODES) {
-        printf("FAIL  opcodes: cases for %d opcodes, expected at least %d\n", opcodes,
-               OFFICIAL_OPCODES);
+    if (opcodes < OPCODES) {
+        printf("FAIL  opcodes: cases for %d opcodes, expected %d\n", opcodes, OPCODES);
         return 1;
     }
     if (failed) {

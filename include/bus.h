@@ -8,6 +8,9 @@
 // What the CPU is wired to. The bus has no memory of its own: the machine behind
 // it fills in all three functions and decides what is at every address, including
 // the ones where it has nothing.
+//
+// The CPU calls read or write exactly once per cycle, so a call is also the clock:
+// a machine with parts that run by themselves moves them on by a cycle in both.
 typedef struct Bus {
     byte (*read)(void *context, word addr);
     byte (*peek)(const void *context, word addr); // same value, but changes nothing
